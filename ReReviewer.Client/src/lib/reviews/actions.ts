@@ -3,12 +3,12 @@
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { userApi } from "@/lib/api/client";
-import { API_UNAVAILABLE, problemMessage } from "@/lib/api/errors";
+import { problemMessage } from "@/lib/api/errors";
 import { reviewerTag, userTag } from "@/lib/api/public";
 import type { ReviewViewModel } from "@/lib/api/schema";
-import { MATERIAL_ERRORS } from "@/lib/materials/constants";
+import { actionDictionary } from "@/lib/i18n/action-locale";
 import { CRITERION_FIELD, REQUIRED_CRITERION_FIELD } from "./criteria";
-import { MAX_NEW_MATERIALS, readNewMaterials, type NewMaterialValues } from "./new-materials";
+import { readNewMaterials, type NewMaterialValues } from "./new-materials";
 
 // Значения формы возвращаются при ошибке: после Server Action React сбрасывает поля к значениям по умолчанию.
 // criterionScores: Id критерия → процент от 0 до 100 строкой. newMaterials — материалы, которых у обзорщика ещё нет.
@@ -26,21 +26,6 @@ export type ReviewFormState = {
 } | undefined;
 
 const EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
-const CRITERIA_MISSING = "Оцените каждый критерий.";
-
-// Новый отзыв о своём профиле форма не показывает, а эту ошибку владелец встретит, правя отзыв, написанный до привязки.
-// Оценку каждого критерия проверяет и форма, но набор критериев мог измениться, пока страница была открыта.
-// Ошибки новых материалов — как у отдельной заявки на материал, но с подсказкой, что делать в форме отзыва.
-const KNOWN_ERRORS: Record<string, string> = {
-  ...MATERIAL_ERRORS,
-  "A material with this link already exists.": "Материал с одной из ссылок уже есть на сайте. Если он этого обзорщика, отметьте его в списке.",
-  "Game not found.": "Выберите игру для каждого нового материала.",
-  [`A review can add at most ${MAX_NEW_MATERIALS} new materials.`]: `В отзыв можно добавить не больше ${MAX_NEW_MATERIALS} новых материалов.`,
-  "Each new material must have its own link.": "У каждого нового материала должна быть своя ссылка.",
-  "You cannot review your own reviewer profile.": "Это ваш профиль обзорщика: оценивать самого себя нельзя, поэтому отзыв о нём не изменить.",
-  "Every criterion must be scored.": CRITERIA_MISSING,
-  "Criterion score must be between 0 and 100.": "Оценка по критерию — от 0 до 100 %.",
-};
 
 export async function createReview(reviewerId: string, _state: ReviewFormState, form: FormData): Promise<ReviewFormState> {
   return saveReview(form, `/reviewers/${reviewerId}/review`, async (body) => {
@@ -74,16 +59,18 @@ async function saveReview(
 ): Promise<ReviewFormState> {
   const values = readValues(form);
   const failure = (error: string) => ({ error, values });
+  const t = await actionDictionary();
+  const errors = t.reviewErrors;
 
-  if (!values.text) return failure("Напишите текст отзыва.");
-  if (values.score === null) return failure("Поставьте общую оценку от 1 до 10.");
+  if (!values.text) return failure(errors.textMissing);
+  if (values.score === null) return failure(errors.scoreMissing);
   // Критерии форма помечает скрытыми полями; оценку ставит ползунок, пока его не тронули — её нет.
   if (form.getAll(REQUIRED_CRITERION_FIELD).some((id) => !(String(id) in values.criterionScores)))
-    return failure(CRITERIA_MISSING);
+    return failure(errors.criteriaMissing);
   // Остальное о новых материалах (ссылка http(s), игра есть, ссылка не занята) проверяет API.
-  if (values.newMaterials.some((material) => !material.title)) return failure("Укажите название каждого нового материала.");
-  if (values.newMaterials.some((material) => !material.url)) return failure("Укажите ссылку на каждый новый материал.");
-  if (values.newMaterials.some((material) => !material.gameId)) return failure(KNOWN_ERRORS["Game not found."]);
+  if (values.newMaterials.some((material) => !material.title)) return failure(errors.newTitleMissing);
+  if (values.newMaterials.some((material) => !material.url)) return failure(errors.newUrlMissing);
+  if (values.newMaterials.some((material) => !material.gameId)) return failure(errors.newGameMissing);
 
   // Модель запроса общая с ответом (см. README), поэтому здесь есть и поля, которые API при сохранении игнорирует:
   // автора он берёт из токена, а имена, статус и даты заполняет сам. При правке он не меняет и обзорщика.
@@ -98,6 +85,7 @@ async function saveReview(
       criterionId: Number(criterionId),
       score: Number(score),
       criterionTitle: null,
+      criterionTitleEn: null,
     })),
     newMaterials: values.newMaterials.map((material) => ({
       gameId: material.gameId,
@@ -121,16 +109,16 @@ async function saveReview(
   try {
     result = await send(body);
   } catch {
-    return failure(API_UNAVAILABLE);
+    return failure(t.common.apiUnavailable);
   }
 
   // Токен истёк, пока пользователь заполнял форму. Введённое при этом пропадёт: вход открывает страницу заново.
   if (result.response.status === 401) redirect(`/login?returnTo=${encodeURIComponent(formPath)}`);
   // Проверяется статус, а не error: при ошибке с пустым телом openapi-fetch вернёт в error пустую строку.
   if (!result.response.ok) {
-    const message = problemMessage(result.error, "Не удалось сохранить отзыв.");
+    const message = problemMessage(result.error, errors.saveFailed);
 
-    return failure(KNOWN_ERRORS[message] ?? message);
+    return failure(errors.known[message] ?? message);
   }
 
   redirect("/me?sent=1");

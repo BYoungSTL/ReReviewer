@@ -137,7 +137,7 @@ public class ReviewAppServiceTests
             User = new User { Name = "player" },
             Reviewer = new Reviewer { FullName = "Обзорщик" },
             Materials = [new() { Title = "Б", Format = MaterialFormat.Video }, new() { Title = "А", Format = MaterialFormat.Article }],
-            CriterionScores = [new() { CriterionId = 2, Score = 5, Criterion = new() { Title = "Подача" } }, new() { CriterionId = 1, Score = 9, Criterion = new() { Title = "Глубина" } }]
+            CriterionScores = [new() { CriterionId = 2, Score = 5, Criterion = new() { Title = "Подача", TitleEn = "Presentation" } }, new() { CriterionId = 1, Score = 9, Criterion = new() { Title = "Глубина" } }]
         };
         _reviews.GetByIdAsync(review.Id, Arg.Any<CancellationToken>()).Returns(review);
 
@@ -149,6 +149,7 @@ public class ReviewAppServiceTests
         result.Materials.Select(m => m.Title).ShouldBe(["А", "Б"]);
         result.Materials.Select(m => m.Format).ShouldBe(["Article", "Video"]);
         result.CriterionScores.Select(s => s.CriterionTitle).ShouldBe(["Глубина", "Подача"]);
+        result.CriterionScores.Select(s => s.CriterionTitleEn).ShouldBe([null, "Presentation"]);
     }
 
     // Одобренные вместе с отзывом материалы уже в Materials, поэтому в NewMaterials только неодобренные.

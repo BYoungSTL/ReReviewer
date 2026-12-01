@@ -5,6 +5,7 @@ import { ReviewCard } from "@/components/review-card";
 import { Button } from "@/components/ui/button";
 import { browserApi } from "@/lib/api/browser";
 import type { PagedViewModelOfReviewViewModel } from "@/lib/api/schema";
+import { useDictionary, useLocale } from "@/lib/i18n/provider";
 
 // Чьи опубликованные отзывы: об обзорщике (на его странице) или написанные пользователем (на странице пользователя).
 // У отзывов пользователя в карточке показывается обзорщик, о котором отзыв, у отзывов об обзорщике — автор.
@@ -34,19 +35,22 @@ export function ReviewsList({ source, firstPage }: {
     getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
   });
 
+  const locale = useLocale();
+  const t = useDictionary().reviewsList;
+
   const reviews = data.pages.flatMap((page) => page.items);
   if (reviews.length === 0)
-    return <p className="text-muted-foreground">Опубликованных отзывов пока нет.</p>;
+    return <p className="text-muted-foreground">{t.empty}</p>;
 
   return (
     <div className="flex flex-col gap-4">
       {reviews.map((review) => (
-        <ReviewCard key={review.id} review={review} showReviewer={source.kind === "user"} />
+        <ReviewCard key={review.id} review={review} showReviewer={source.kind === "user"} locale={locale} />
       ))}
-      {isError && <p className="text-sm text-destructive">Не удалось загрузить отзывы. Попробуйте ещё раз.</p>}
+      {isError && <p className="text-sm text-destructive">{t.loadFailed}</p>}
       {hasNextPage && (
         <Button variant="outline" className="self-center" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
-          {isFetchingNextPage ? "Загружаем…" : "Показать ещё"}
+          {isFetchingNextPage ? t.loading : t.more}
         </Button>
       )}
     </div>

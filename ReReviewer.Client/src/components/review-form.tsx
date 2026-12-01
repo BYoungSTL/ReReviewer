@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { CriterionViewModel, MaterialViewModel } from "@/lib/api/schema";
 import { formatDate, materialFormatLabel } from "@/lib/format";
+import { localTitle } from "@/lib/i18n/local-title";
+import { useDictionary, useLocale } from "@/lib/i18n/provider";
 import type { ReviewFormState, ReviewFormValues } from "@/lib/reviews/actions";
 import { CRITERION_FIELD, REQUIRED_CRITERION_FIELD } from "@/lib/reviews/criteria";
 
@@ -29,6 +31,8 @@ export function ReviewForm({ action, materials, games, criteria, initialValues, 
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   const values = state?.values ?? initialValues;
+  const locale = useLocale();
+  const t = useDictionary().reviewForm;
 
   return (
     <form action={formAction} className="flex flex-col gap-8">
@@ -39,7 +43,7 @@ export function ReviewForm({ action, materials, games, criteria, initialValues, 
       )}
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="text-sm font-medium">Общая оценка</legend>
+        <legend className="text-sm font-medium">{t.overall}</legend>
         <div className="flex flex-wrap gap-1.5">
           {SCORES.map((score) => (
             <label key={score}>
@@ -57,27 +61,25 @@ export function ReviewForm({ action, materials, games, criteria, initialValues, 
             </label>
           ))}
         </div>
-        <p className="text-sm text-muted-foreground">1 — совсем не доверяю, 10 — лучший источник мнений об играх.</p>
+        <p className="text-sm text-muted-foreground">{t.scaleHint}</p>
       </fieldset>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="text">Отзыв</Label>
+        <Label htmlFor="text">{t.text}</Label>
         <Textarea
           id="text"
           name="text"
           rows={8}
           required
-          placeholder="Чем полезны или, наоборот, плохи материалы этого обзорщика?"
+          placeholder={t.textPlaceholder}
           defaultValue={values?.text}
         />
       </div>
 
       {criteria.length > 0 && (
         <fieldset className="flex flex-col gap-3">
-          <legend className="text-sm font-medium">Оценки по критериям</legend>
-          <p className="text-sm text-muted-foreground">
-            Оцените каждый критерий ползунком: 0 % — совсем плохо, 100 % — лучше не бывает.
-          </p>
+          <legend className="text-sm font-medium">{t.criteria}</legend>
+          <p className="text-sm text-muted-foreground">{t.criteriaHint}</p>
           <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
             {criteria.map((criterion) => {
               const id = String(criterion.id);
@@ -88,7 +90,7 @@ export function ReviewForm({ action, materials, games, criteria, initialValues, 
                   <PercentSlider
                     id={`${CRITERION_FIELD}${id}`}
                     name={`${CRITERION_FIELD}${id}`}
-                    label={criterion.title}
+                    label={localTitle(criterion.title, criterion.titleEn, locale)}
                     defaultValue={score ? Number(score) : null}
                   />
                   {/* По этим пометкам Server Action проверяет, что каждый критерий оценён. */}
@@ -101,8 +103,8 @@ export function ReviewForm({ action, materials, games, criteria, initialValues, 
       )}
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="text-sm font-medium">О каких материалах отзыв</legend>
-        <p className="text-sm text-muted-foreground">Необязательно: можно писать о работе обзорщика в целом.</p>
+        <legend className="text-sm font-medium">{t.materials}</legend>
+        <p className="text-sm text-muted-foreground">{t.materialsOptional}</p>
         {materials.length > 0 && (
           <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
             {materials.map((material) => (
@@ -120,9 +122,9 @@ export function ReviewForm({ action, materials, games, criteria, initialValues, 
                     <span className="text-muted-foreground">
                       {[
                         material.gameTitle,
-                        materialFormatLabel(material.format),
+                        materialFormatLabel(material.format, locale),
                         material.outletName,
-                        material.publishedAt && formatDate(material.publishedAt),
+                        material.publishedAt && formatDate(material.publishedAt, locale),
                       ].filter(Boolean).join(" · ")}
                     </span>
                   </span>
@@ -134,9 +136,7 @@ export function ReviewForm({ action, materials, games, criteria, initialValues, 
         {games.length > 0 && (
           <>
             <p className="text-sm text-muted-foreground">
-              {materials.length > 0 ? "Нужного материала нет в списке?" : "Материалов у обзорщика пока нет."}{" "}
-              Добавьте его здесь — модератор проверит материал вместе с отзывом, и после одобрения он появится
-              на странице обзорщика.
+              {materials.length > 0 ? t.missingMaterial : t.noMaterials} {t.addHere}
             </p>
             {/* После ошибки блок создаётся заново с присланными значениями (см. NewMaterialsField). */}
             <NewMaterialsField key={JSON.stringify(values?.newMaterials ?? [])} games={games} initial={values?.newMaterials ?? []} />

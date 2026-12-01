@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { userApi } from "@/lib/api/client";
-import { API_UNAVAILABLE, problemMessage } from "@/lib/api/errors";
+import { problemMessage } from "@/lib/api/errors";
+import { actionDictionary } from "@/lib/i18n/action-locale";
 
 // Заявки, которые рассматривают модераторы: новый обзорщик и привязка профиля к своему аккаунту.
 // Значения формы возвращаются при ошибке: после Server Action React сбрасывает поля к значениям по умолчанию.
@@ -20,15 +21,6 @@ export type ClaimFormState = { error: string; values: { note: string; reviewerId
 
 const EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
 
-// Ошибки, которые пользователь может встретить на этих формах. Остальные API отдаёт по-английски, как есть.
-const KNOWN_ERRORS: Record<string, string> = {
-  "A reviewer with this name already exists.": "Такой обзорщик уже есть на сайте — найдите его через поиск на главной.",
-  "This reviewer has already been suggested and is waiting for moderation.": "Этого обзорщика уже предложили, заявка ждёт модератора.",
-  "Your account is already linked to a reviewer profile.": "Ваш аккаунт уже привязан к профилю обзорщика.",
-  "You already have a pending request to link a reviewer profile.": "У вас уже есть заявка на привязку профиля. Дождитесь решения модератора.",
-  "This reviewer profile is already linked to a user.": "Этот профиль уже привязан к другому аккаунту.",
-};
-
 export async function suggestReviewer(_state: SuggestFormState, form: FormData): Promise<SuggestFormState> {
   const values: SuggestFormValues = {
     fullName: text(form, "fullName"),
@@ -38,10 +30,12 @@ export async function suggestReviewer(_state: SuggestFormState, form: FormData):
   };
   const failure = (error: string) => ({ error, values });
 
-  if (!values.fullName) return failure("Укажите имя или псевдоним обзорщика.");
-  if (values.genreIds.length === 0) return failure("Выберите хотя бы один жанр.");
+  const t = (await actionDictionary()).requestMessages;
 
-  const error = await submit("/reviewers/new", "Не удалось отправить заявку.", async () => {
+  if (!values.fullName) return failure(t.nameMissing);
+  if (values.genreIds.length === 0) return failure(t.genreMissing);
+
+  const error = await submit("/reviewers/new", t.sendFailed, async () => {
     const api = await userApi();
 
     // Модель запроса общая с ответом, поэтому здесь есть и поля, которые API заполняет сам.
@@ -69,7 +63,8 @@ export async function suggestReviewer(_state: SuggestFormState, form: FormData):
 // Из настроек: профиль выбирают в списке, а не открывают со страницы обзорщика.
 export async function claimSelectedReviewer(state: ClaimFormState, form: FormData): Promise<ClaimFormState> {
   const reviewerId = text(form, "reviewerId");
-  if (!reviewerId) return { error: "Выберите свой профиль в списке.", values: { note: text(form, "note"), reviewerId } };
+  const t = (await actionDictionary()).claimMessages;
+  if (!reviewerId) return { error: t.chooseProfile, values: { note: text(form, "note"), reviewerId } };
 
   return claimReviewer(reviewerId, state, form);
 }
@@ -77,10 +72,11 @@ export async function claimSelectedReviewer(state: ClaimFormState, form: FormDat
 export async function claimReviewer(reviewerId: string, _state: ClaimFormState, form: FormData): Promise<ClaimFormState> {
   const values = { note: text(form, "note"), reviewerId };
   const failure = (error: string) => ({ error, values });
+  const t = (await actionDictionary()).claimMessages;
 
-  if (!values.note) return failure("Напишите, как модератору убедиться, что это вы.");
+  if (!values.note) return failure(t.noteMissing);
 
-  const error = await submit(`/reviewers/${reviewerId}/claim`, "Не удалось отправить запрос.", async () => {
+  const error = await submit(`/reviewers/${reviewerId}/claim`, t.sendFailed, async () => {
     const api = await userApi();
 
     return api.POST("/api/claims", {
@@ -104,11 +100,12 @@ export async function claimReviewer(reviewerId: string, _state: ClaimFormState, 
 
 // Возвращает текст ошибки или undefined при успехе. redirect — вне try: он работает через исключение.
 async function submit(formPath: string, fallback: string, send: () => Promise<{ error?: unknown; response: Response }>) {
+  const t = await actionDictionary();
   let result: { error?: unknown; response: Response };
   try {
     result = await send();
   } catch {
-    return API_UNAVAILABLE;
+    return t.common.apiUnavailable;
   }
 
   // Токен истёк, пока пользователь заполнял форму.
@@ -118,7 +115,7 @@ async function submit(formPath: string, fallback: string, send: () => Promise<{ 
 
   const message = problemMessage(result.error, fallback);
 
-  return KNOWN_ERRORS[message] ?? message;
+  return t.requestMessages.known[message] ?? message;
 }
 
 const text = (form: FormData, name: string) =>

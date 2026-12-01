@@ -13,6 +13,7 @@ public record ReviewerRating(
 public record CriterionRating(
     int CriterionId,
     string Title,
+    string? TitleEn,
     double? AverageScore,
     int ScoreCount);
 

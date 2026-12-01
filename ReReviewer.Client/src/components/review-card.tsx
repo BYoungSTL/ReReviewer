@@ -6,6 +6,9 @@ import { buttonVariants } from "@/components/ui/button";
 import type { ReviewViewModel } from "@/lib/api/schema";
 import { avatarUrl } from "@/lib/avatar";
 import { formatDate, formatPercent, materialFormatLabel, reviewStatusLabel } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/config";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { localTitle } from "@/lib/i18n/local-title";
 import { SCORE_TEXT, scoreTone } from "@/lib/score";
 
 // Отзыв пользователя об обзорщике. На странице обзорщика ссылка на него не нужна (showReviewer = false),
@@ -14,13 +17,17 @@ import { SCORE_TEXT, scoreTone } from "@/lib/score";
 // meta дописывается в строку с датой, children — под отзывом (например, кнопки модерации).
 // Новые материалы из отзыва видны, пока отзыв не опубликован (автору и модератору): при одобрении отзыва они
 // становятся материалами обзорщика и попадают в обычный список материалов отзыва.
-export function ReviewCard({ review, showReviewer = false, own = false, meta, children }: {
+// Карточку рисуют и серверные страницы, и клиентский список (ReviewsList), поэтому язык приходит пропсом.
+export function ReviewCard({ review, showReviewer = false, own = false, locale, meta, children }: {
   review: ReviewViewModel;
   showReviewer?: boolean;
   own?: boolean;
+  locale: Locale;
   meta?: ReactNode;
   children?: ReactNode;
 }) {
+  const t = getDictionary(locale).reviewCard;
+
   return (
     <article className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
       <div className="flex items-start justify-between gap-3">
@@ -41,13 +48,13 @@ export function ReviewCard({ review, showReviewer = false, own = false, meta, ch
               ) : review.userName}
             </div>
             <div className="text-sm text-muted-foreground">
-              {formatDate(review.createdAt)}
-              {own && <> · {reviewStatusLabel(review.status)}</>}
+              {formatDate(review.createdAt, locale)}
+              {own && <> · {reviewStatusLabel(review.status, locale)}</>}
               {meta && <> · {meta}</>}
             </div>
           </div>
         </div>
-        <ScoreBadge score={review.score} />
+        <ScoreBadge score={review.score} locale={locale} />
       </div>
 
       <p className="whitespace-pre-line text-foreground/90">{review.text}</p>
@@ -56,7 +63,7 @@ export function ReviewCard({ review, showReviewer = false, own = false, meta, ch
         <ul className="flex flex-wrap gap-2 text-sm">
           {review.criterionScores.map((score) => (
             <li key={score.criterionId} className="rounded-full bg-secondary px-2.5 py-0.5 text-secondary-foreground/80">
-              {score.criterionTitle} <b className={SCORE_TEXT[scoreTone(score.score / 10)]}>{formatPercent(score.score)}</b>
+              {localTitle(score.criterionTitle, score.criterionTitleEn, locale)} <b className={SCORE_TEXT[scoreTone(score.score / 10)]}>{formatPercent(score.score, locale)}</b>
             </li>
           ))}
         </ul>
@@ -64,7 +71,7 @@ export function ReviewCard({ review, showReviewer = false, own = false, meta, ch
 
       {review.materials.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          {review.materials.length === 1 ? "По материалу: " : "По материалам: "}
+          {review.materials.length === 1 ? t.byMaterial : t.byMaterials}
           {review.materials.map((material, index) => (
             <span key={material.id}>
               {index > 0 && ", "}
@@ -81,9 +88,7 @@ export function ReviewCard({ review, showReviewer = false, own = false, meta, ch
       {review.status !== "Published" && review.newMaterials.length > 0 && (
         <div className="flex flex-col gap-1 text-sm">
           <p className="text-muted-foreground">
-            {review.status === "Rejected"
-              ? "Новые материалы отклонены вместе с отзывом:"
-              : "Новые материалы — появятся у обзорщика, когда отзыв одобрят:"}
+            {review.status === "Rejected" ? t.newRejected : t.newPending}
           </p>
           <ul className="flex flex-col gap-1">
             {review.newMaterials.map((material) => (
@@ -94,8 +99,8 @@ export function ReviewCard({ review, showReviewer = false, own = false, meta, ch
                 <span className="text-muted-foreground">
                   {[
                     material.gameTitle,
-                    materialFormatLabel(material.format),
-                    material.publishedAt && formatDate(material.publishedAt),
+                    materialFormatLabel(material.format, locale),
+                    material.publishedAt && formatDate(material.publishedAt, locale),
                   ].filter(Boolean).join(" · ")}
                 </span>
               </li>
@@ -106,7 +111,7 @@ export function ReviewCard({ review, showReviewer = false, own = false, meta, ch
 
       {own && (
         <Link href={`/reviews/${review.id}/edit`} className={`${buttonVariants({ variant: "outline", size: "sm" })} self-start`}>
-          Изменить
+          {t.edit}
         </Link>
       )}
       {children}

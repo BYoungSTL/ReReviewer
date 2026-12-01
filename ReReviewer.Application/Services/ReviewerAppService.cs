@@ -142,6 +142,7 @@ public class ReviewerAppService(IReviewerService reviewerService, IGenreService 
                 {
                     BadgeId = award.BadgeId,
                     BadgeTitle = award.Badge.Title,
+                    BadgeTitleEn = award.Badge.TitleEn,
                     AwardedAt = award.AwardedAt
                 })
                 .ToList(),

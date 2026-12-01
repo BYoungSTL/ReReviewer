@@ -9623,6 +9623,7 @@ export interface components {
             /** Format: int32 */
             badgeId: number;
             badgeTitle: string;
+            badgeTitleEn: null | string;
             /** Format: int32 */
             nominationCount: number;
             /** Format: date-time */
@@ -9640,11 +9641,13 @@ export interface components {
             /** Format: int32 */
             id: null | number;
             title: string;
+            titleEn: null | string;
         };
         CriterionRatingViewModel: {
             /** Format: int32 */
             criterionId: number;
             title: string;
+            titleEn: null | string;
             /** Format: double */
             averageScore: null | number;
             /** Format: int32 */
@@ -9654,6 +9657,7 @@ export interface components {
             /** Format: int32 */
             id: null | number;
             title: string;
+            titleEn: null | string;
         };
         GameViewModel: {
             /** Format: uuid */
@@ -9820,11 +9824,13 @@ export interface components {
             /** Format: uint8 */
             score: number;
             criterionTitle: null | string;
+            criterionTitleEn: null | string;
         };
         ReviewerBadgeViewModel: {
             /** Format: int32 */
             badgeId: number;
             badgeTitle: null | string;
+            badgeTitleEn: null | string;
             /** Format: date-time */
             awardedAt: string;
         };

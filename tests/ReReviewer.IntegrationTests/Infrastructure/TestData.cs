@@ -29,7 +29,7 @@ public static class TestData
     // Критерий сразу становится обязательным для всех отзывов в базе. Поэтому критерии заводят только тесты
     // из CriteriaDatabaseCollection со своей базой, и их отзывы оценивают все критерии (AllCriteriaAsync).
     public static Task<Criterion> CriterionAsync(ReReviewerDbContext db) =>
-        SaveAsync(db, new Criterion { Title = Unique("Criterion") });
+        SaveAsync(db, new Criterion { Title = Unique("Criterion"), TitleEn = "English criterion" });
 
     // Оценки по всем критериям базы: заданные явно — как есть, остальные — percent.
     public static async Task<Dictionary<int, byte>> AllCriteriaAsync(

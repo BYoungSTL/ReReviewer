@@ -23,11 +23,17 @@ public class CriterionAppService(ICriterionService criterionService) : ICriterio
     public async Task<bool> SaveCriterionAsync(CriterionViewModel criterion)
     {
         var title = InputValidation.RequiredText(criterion.Title, "Criterion title");
+        var titleEn = InputValidation.OptionalText(criterion.TitleEn, InputValidation.MaxTitleEnLength, "Criterion English title");
 
-        var saved = await criterionService.SaveAsync(criterion.Id, c => c.Title = title);
+        var saved = await criterionService.SaveAsync(criterion.Id, c =>
+        {
+            c.Title = title;
+            c.TitleEn = titleEn;
+        });
 
         criterion.Id = saved.Id;
         criterion.Title = saved.Title;
+        criterion.TitleEn = saved.TitleEn;
 
         return true;
     }
@@ -40,6 +46,7 @@ public class CriterionAppService(ICriterionService criterionService) : ICriterio
         new()
         {
             Id = criterion.Id,
-            Title = criterion.Title
+            Title = criterion.Title,
+            TitleEn = criterion.TitleEn
         };
 }

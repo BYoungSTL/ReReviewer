@@ -33,21 +33,23 @@ public sealed class CriteriaMigrationTests : IAsyncLifetime
 
             var user = new User { Name = "user", Email = "migration@test.local", PasswordHash = "x" };
             var reviewer = new Reviewer { FullName = "Reviewer" };
-            var general1 = new Criterion { Title = "Scored general" };
-            var general2 = new Criterion { Title = "Missing general" };
             var review = new Review { User = user, Reviewer = reviewer, Text = "Text", Score = 7, Status = ReviewStatus.Published };
-            review.CriterionScores.Add(new ReviewCriterionScore { Criterion = general1, Score = 9 });
-            db.AddRange(user, reviewer, general1, general2, review);
+            db.AddRange(user, reviewer, review);
             await db.SaveChangesAsync();
 
-            // У сущности жанра у критерия уже нет, поэтому жанровый критерий и его оценка — прямым SQL по старой схеме.
+            // Критерии — прямым SQL по старой схеме: у сущности уже нет жанра, зато есть TitleEn, которого в базе ещё нет.
             await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO Criteria (Title) VALUES (N'Scored general');
+                INSERT INTO ReviewCriterionScores (ReviewId, CriterionId, Score) VALUES ({review.Id}, SCOPE_IDENTITY(), 9);
+                INSERT INTO Criteria (Title) VALUES (N'Missing general');
                 INSERT INTO Genres (Title) VALUES (N'Genre');
                 INSERT INTO Criteria (Title, GenreId) VALUES (N'Genre criterion', SCOPE_IDENTITY());
                 INSERT INTO ReviewCriterionScores (ReviewId, CriterionId, Score) VALUES ({review.Id}, SCOPE_IDENTITY(), 8);
                 """);
 
-            (reviewId, scored, missing) = (review.Id, general1.Id, general2.Id);
+            reviewId = review.Id;
+            scored = await db.Criteria.Where(c => c.Title == "Scored general").Select(c => c.Id).SingleAsync();
+            missing = await db.Criteria.Where(c => c.Title == "Missing general").Select(c => c.Id).SingleAsync();
         }
 
         await using (var db = _database.CreateContext())

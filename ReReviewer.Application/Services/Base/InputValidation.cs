@@ -5,6 +5,9 @@ namespace ReReviewer.Application.Services.Base;
 
 internal static class InputValidation
 {
+    // Название на английском у знака и критерия: длина — как в базе.
+    public const int MaxTitleEnLength = 250;
+
     private const int MaxMaterialTitleLength = 250;
     private const int MaxMaterialUrlLength = 800;
 
@@ -15,6 +18,9 @@ internal static class InputValidation
 
     public static string? OptionalText(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    public static string? OptionalText(string? value, int maxLength, string fieldName) =>
+        OptionalText(value) is { } text ? MaxLength(text, maxLength, fieldName) : null;
 
     public static string MaxLength(string value, int maxLength, string fieldName) =>
         value.Length > maxLength

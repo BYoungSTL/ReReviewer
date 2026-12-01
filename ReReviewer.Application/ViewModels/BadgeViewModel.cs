@@ -6,4 +6,7 @@ public class BadgeViewModel
     public int? Id { get; set; }
 
     public string Title { get; set; } = string.Empty;
+
+    // Название на английском; null или пусто — перевода нет.
+    public string? TitleEn { get; set; }
 }

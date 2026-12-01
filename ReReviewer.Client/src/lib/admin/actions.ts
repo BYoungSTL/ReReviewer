@@ -3,8 +3,9 @@
 import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { userApi } from "@/lib/api/client";
-import { API_UNAVAILABLE, problemMessage } from "@/lib/api/errors";
+import { problemMessage } from "@/lib/api/errors";
 import { REVIEWS_TAG, reviewerTag, userTag } from "@/lib/api/public";
+import { actionDictionary } from "@/lib/i18n/action-locale";
 
 // Действия раздела модерации. Права проверяет API: без нужной роли он ответит 403, что бы ни пришло из браузера.
 
@@ -21,7 +22,7 @@ export async function moderateReview(
 ): Promise<AdminActionState> {
   const approve = form.get("decision") === "approve";
 
-  return run("/admin/reviews", "Не удалось сохранить решение.", async () => {
+  return run("/admin/reviews", "decisionFailed", async () => {
     const api = await userApi();
     const params = { params: { path: { id: reviewId } } };
     const result = approve
@@ -49,7 +50,7 @@ export async function moderateSuggestion(
 ): Promise<AdminActionState> {
   const approve = form.get("decision") === "approve";
 
-  return run("/admin/reviewers", "Не удалось сохранить решение.", async () => {
+  return run("/admin/reviewers", "decisionFailed", async () => {
     const api = await userApi();
     const params = { params: { path: { id: suggestionId } } };
     const result = approve
@@ -76,7 +77,7 @@ export async function moderateClaim(
 ): Promise<AdminActionState> {
   const approve = form.get("decision") === "approve";
 
-  return run("/admin/claims", "Не удалось сохранить решение.", async () => {
+  return run("/admin/claims", "decisionFailed", async () => {
     const api = await userApi();
     const params = { params: { path: { id: claimId } } };
     const result = approve
@@ -103,7 +104,7 @@ export async function moderateMaterialSuggestion(
 ): Promise<AdminActionState> {
   const approve = form.get("decision") === "approve";
 
-  return run("/admin/materials", "Не удалось сохранить решение.", async () => {
+  return run("/admin/materials", "decisionFailed", async () => {
     const api = await userApi();
     const params = { params: { path: { id: suggestionId } } };
     const result = approve
@@ -126,7 +127,7 @@ export async function moderateNomination(
 ): Promise<AdminActionState> {
   const approve = form.get("decision") === "approve";
 
-  return run("/admin/badges", "Не удалось сохранить решение.", async () => {
+  return run("/admin/badges", "decisionFailed", async () => {
     const api = await userApi();
     const params = { params: { path: { reviewerId, badgeId } } };
     const result = approve
@@ -152,11 +153,11 @@ export async function moderateUser(
 ): Promise<AdminActionState> {
   const intent = form.get("intent");
   if (intent !== "roles" && intent !== "block" && intent !== "unblock" && intent !== "delete")
-    return { error: "Неизвестное действие." };
+    return { error: (await actionDictionary()).adminMessages.unknownAction };
 
   const params = { params: { path: { id: userId } } };
 
-  return run("/admin/users", "Не удалось изменить пользователя.", async () => {
+  return run("/admin/users", "userFailed", async () => {
     const api = await userApi();
 
     switch (intent) {
@@ -184,12 +185,17 @@ export async function moderateUser(
   });
 }
 
-async function run(returnTo: string, fallback: string, send: () => Promise<ApiResult>): Promise<AdminActionState> {
+async function run(
+  returnTo: string,
+  fallback: "decisionFailed" | "userFailed",
+  send: () => Promise<ApiResult>,
+): Promise<AdminActionState> {
+  const { common, adminMessages: t } = await actionDictionary();
   let result: ApiResult;
   try {
     result = await send();
   } catch {
-    return { error: API_UNAVAILABLE };
+    return { error: common.apiUnavailable };
   }
 
   // Токен истёк, или аккаунт модератора заблокировали.
@@ -198,7 +204,7 @@ async function run(returnTo: string, fallback: string, send: () => Promise<ApiRe
   // Список обновляется и после ошибки: например, отзыв мог уже обработать другой модератор.
   refresh();
 
-  if (result.response.status === 403) return { error: "Недостаточно прав. Если роль выдали недавно, выйдите и войдите снова." };
+  if (result.response.status === 403) return { error: t.forbidden };
   // Проверяется статус, а не error: при ошибке с пустым телом openapi-fetch вернёт в error пустую строку.
-  if (!result.response.ok) return { error: problemMessage(result.error, fallback) };
+  if (!result.response.ok) return { error: problemMessage(result.error, t[fallback]) };
 }
