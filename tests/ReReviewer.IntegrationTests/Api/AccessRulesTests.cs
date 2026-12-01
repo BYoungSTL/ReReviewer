@@ -59,6 +59,9 @@ public class AccessRulesTests(ApiFixture api)
         ("POST", "api/comments", SignedIn), ("DELETE", $"api/comments/{G}", SignedIn),
         ("PUT", $"api/comments/{G}/vote", SignedIn), ("DELETE", $"api/comments/{G}/vote", SignedIn),
 
+        ("POST", "api/reports", SignedIn), ("GET", "api/reports/moderation", Staff),
+        ("POST", $"api/reports/{G}/approve", Staff), ("POST", $"api/reports/{G}/reject", Staff),
+
         ("PUT", "api/users/me", SignedIn), ("PUT", "api/users/me/password", SignedIn),
         ("PUT", "api/users/me/avatar", SignedIn), ("DELETE", "api/users/me/avatar", SignedIn), ("PUT", "api/users/me/reviewer", SignedIn),
         ("GET", $"api/users/{G}/avatar", Everyone), ("GET", $"api/users/{G}/profile", Everyone), ("GET", $"api/users/{G}/reviews", Everyone),

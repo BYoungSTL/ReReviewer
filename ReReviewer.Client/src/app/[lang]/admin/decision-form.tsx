@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import type { AdminActionState } from "@/lib/admin/actions";
 import { useDictionary } from "@/lib/i18n/provider";
 
-// Решение модератора по отзыву, заявке или номинациям: нажатая кнопка передаёт decision = approve или reject.
-export function DecisionForm({ action, approveLabel }: {
+// Решение модератора по отзыву, заявке, номинациям или жалобам: нажатая кнопка передаёт decision = approve или reject.
+export function DecisionForm({ action, approveLabel, rejectLabel }: {
   action: (state: AdminActionState, form: FormData) => Promise<AdminActionState>;
   approveLabel?: string;
+  rejectLabel?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   const t = useDictionary().admin;
@@ -21,7 +22,7 @@ export function DecisionForm({ action, approveLabel }: {
           {approveLabel ?? t.approve}
         </Button>
         <Button type="submit" name="decision" value="reject" variant="outline" size="sm" disabled={pending}>
-          {t.reject}
+          {rejectLabel ?? t.reject}
         </Button>
       </div>
     </form>

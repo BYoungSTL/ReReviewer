@@ -10,6 +10,7 @@ export function AdminNav({ showUsers }: { showUsers: boolean }) {
   const t = useDictionary().admin.tabs;
   const tabs = [
     { href: "/admin/reviews", label: t.reviews },
+    { href: "/admin/reports", label: t.reports },
     { href: "/admin/reviewers", label: t.reviewers },
     { href: "/admin/claims", label: t.claims },
     { href: "/admin/materials", label: t.materials },

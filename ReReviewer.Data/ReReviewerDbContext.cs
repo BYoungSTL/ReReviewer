@@ -33,6 +33,7 @@ public class ReReviewerDbContext : DbContext
     public DbSet<ReviewVote> ReviewVotes => Set<ReviewVote>();
     public DbSet<ReviewComment> ReviewComments => Set<ReviewComment>();
     public DbSet<ReviewCommentVote> ReviewCommentVotes => Set<ReviewCommentVote>();
+    public DbSet<Report> Reports => Set<Report>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -59,6 +60,7 @@ public class ReReviewerDbContext : DbContext
         ReviewVoteConfiguration(modelBuilder.Entity<ReviewVote>());
         ReviewCommentConfiguration(modelBuilder.Entity<ReviewComment>());
         ReviewCommentVoteConfiguration(modelBuilder.Entity<ReviewCommentVote>());
+        ReportConfiguration(modelBuilder.Entity<Report>());
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -523,6 +525,52 @@ public class ReReviewerDbContext : DbContext
             .HasOne(e => e.User)
             .WithMany()
             .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+
+    // Каскад — только от комментария: путей Reviews → Reports и Reviews → ReviewComments → Reports (а с ними и Users)
+    // SQL Server вместе не допускает. Остальные жалобы убирают ReviewService и UserService.
+    private void ReportConfiguration(EntityTypeBuilder<Report> builder)
+    {
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Id).IsRequired();
+        builder.Property(e => e.Reason).IsRequired().HasConversion<string>().HasMaxLength(20);
+        builder.Property(e => e.Text).HasMaxLength(1000);
+        builder.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+        builder.ToTable(t => t.HasCheckConstraint(
+            "CK_Reports_Target",
+            "(CASE WHEN [ReviewId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [CommentId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [AvatarUserId] IS NULL THEN 0 ELSE 1 END) = 1"));
+
+        // Один пользователь — одна жалоба на одно и то же. Строки без этой ссылки индекс пропускает (IS NOT NULL).
+        builder.HasIndex(e => new { e.ReviewId, e.ReporterId }).IsUnique();
+        builder.HasIndex(e => new { e.CommentId, e.ReporterId }).IsUnique();
+        builder.HasIndex(e => new { e.AvatarUserId, e.ReporterId }).IsUnique();
+        builder.HasIndex(e => e.DismissedAt);
+
+        builder
+            .HasOne(e => e.Reporter)
+            .WithMany()
+            .HasForeignKey(e => e.ReporterId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        builder
+            .HasOne(e => e.Review)
+            .WithMany()
+            .HasForeignKey(e => e.ReviewId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        builder
+            .HasOne(e => e.Comment)
+            .WithMany(e => e.Reports)
+            .HasForeignKey(e => e.CommentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(e => e.AvatarUser)
+            .WithMany()
+            .HasForeignKey(e => e.AvatarUserId)
             .OnDelete(DeleteBehavior.NoAction);
     }
     #endregion

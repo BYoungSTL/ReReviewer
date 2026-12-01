@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { AvatarImage } from "@/components/avatar-image";
 
 // Фотографий в API нет, поэтому аватар — инициалы на цветном круге. Цвет зависит от id, чтобы у человека он был всегда один.
 const PALETTE = [
@@ -28,7 +29,8 @@ function colorsOf(id: string) {
   return PALETTE[hash % PALETTE.length];
 }
 
-// src — загруженная аватарка (lib/avatar.ts), без неё рисуются инициалы. Картинка декоративная: имя всегда написано рядом.
+// src — загруженная аватарка (lib/avatar.ts), без неё (или если она не загрузилась) рисуются инициалы.
+// Картинка декоративная: имя всегда написано рядом.
 export function Avatar({ id, name, src, size = "md", className }: {
   id: string;
   name: string;
@@ -43,11 +45,7 @@ export function Avatar({ id, name, src, size = "md", className }: {
     size === "lg" && "size-20 text-2xl sm:size-22",
   );
 
-  if (src)
-    // eslint-disable-next-line @next/next/no-img-element -- аватарка уже 256×256 и отдаётся через BFF, оптимизатор ей не нужен
-    return <img src={src} alt="" width={256} height={256} className={cn("shrink-0 rounded-full object-cover", sizeClass, className)} />;
-
-  return (
+  const letters = (
     <span
       aria-hidden="true"
       style={colorsOf(id)}
@@ -56,4 +54,8 @@ export function Avatar({ id, name, src, size = "md", className }: {
       {initials(name)}
     </span>
   );
+
+  return src
+    ? <AvatarImage src={src} className={cn("shrink-0 rounded-full object-cover", sizeClass, className)} fallback={letters} />
+    : letters;
 }

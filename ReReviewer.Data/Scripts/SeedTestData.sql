@@ -376,6 +376,13 @@ INSERT INTO ReviewCommentVotes (Id, CommentId, UserId, Type, CreatedAt) VALUES
     (NEWID(), @k02, @uAlex,  N'Like',    '2026-08-16T14:00:00'),
     (NEWID(), @k06, @uOlga,  N'Dislike', '2026-08-31T11:00:00');
 
+-- Жалобы: на отзыв (две), на комментарий и одна отклонённая. За своё не жалуются, на одно и то же — один раз.
+INSERT INTO Reports (Id, ReporterId, ReviewId, CommentId, AvatarUserId, Reason, Text, CreatedAt, DismissedAt) VALUES
+    (NEWID(), @uIvan,   @v02, NULL, NULL, N'Other',         N'Спойлер к Cyberpunk 2077 прямо в тексте отзыва.', '2026-08-17T09:00:00', NULL),
+    (NEWID(), @uOlga,   @v02, NULL, NULL, N'Inappropriate', NULL,                                               '2026-08-18T20:30:00', NULL),
+    (NEWID(), @uOlga,   NULL, @k06, NULL, N'Abuse',         N'Грубит в ответ на чужое мнение.',                 '2026-08-31T11:05:00', NULL),
+    (NEWID(), @uDmitry, @v01, NULL, NULL, N'Spam',          NULL,                                               '2026-08-12T10:00:00', '2026-08-13T09:00:00');
+
 COMMIT TRANSACTION;
 
 DECLARE @summary NVARCHAR(400) = CONCAT(

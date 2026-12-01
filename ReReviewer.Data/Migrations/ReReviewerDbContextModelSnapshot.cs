@@ -349,6 +349,65 @@ namespace ReReviewer.Data.Migrations
                     b.ToTable("Outlets");
                 });
 
+            modelBuilder.Entity("ReReviewer.Data.Entities.Report", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AvatarUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CommentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTime?>("DismissedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("ReporterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ReviewId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DismissedAt");
+
+                    b.HasIndex("ReporterId");
+
+                    b.HasIndex("AvatarUserId", "ReporterId")
+                        .IsUnique()
+                        .HasFilter("[AvatarUserId] IS NOT NULL");
+
+                    b.HasIndex("CommentId", "ReporterId")
+                        .IsUnique()
+                        .HasFilter("[CommentId] IS NOT NULL");
+
+                    b.HasIndex("ReviewId", "ReporterId")
+                        .IsUnique()
+                        .HasFilter("[ReviewId] IS NOT NULL");
+
+                    b.ToTable("Reports", t =>
+                        {
+                            t.HasCheckConstraint("CK_Reports_Target", "(CASE WHEN [ReviewId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [CommentId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [AvatarUserId] IS NULL THEN 0 ELSE 1 END) = 1");
+                        });
+                });
+
             modelBuilder.Entity("ReReviewer.Data.Entities.Review", b =>
                 {
                     b.Property<Guid>("Id")
@@ -926,6 +985,38 @@ namespace ReReviewer.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ReReviewer.Data.Entities.Report", b =>
+                {
+                    b.HasOne("ReReviewer.Data.Entities.User", "AvatarUser")
+                        .WithMany()
+                        .HasForeignKey("AvatarUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ReReviewer.Data.Entities.ReviewComment", "Comment")
+                        .WithMany("Reports")
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("ReReviewer.Data.Entities.User", "Reporter")
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ReReviewer.Data.Entities.Review", "Review")
+                        .WithMany()
+                        .HasForeignKey("ReviewId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("AvatarUser");
+
+                    b.Navigation("Comment");
+
+                    b.Navigation("Reporter");
+
+                    b.Navigation("Review");
+                });
+
             modelBuilder.Entity("ReReviewer.Data.Entities.Review", b =>
                 {
                     b.HasOne("ReReviewer.Data.Entities.Reviewer", "Reviewer")
@@ -1165,6 +1256,8 @@ namespace ReReviewer.Data.Migrations
             modelBuilder.Entity("ReReviewer.Data.Entities.ReviewComment", b =>
                 {
                     b.Navigation("Replies");
+
+                    b.Navigation("Reports");
 
                     b.Navigation("Votes");
                 });
