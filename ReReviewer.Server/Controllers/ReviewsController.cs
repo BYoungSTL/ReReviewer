@@ -11,7 +11,7 @@ namespace ReReviewer.Controllers;
 // Отзывы пишут и правят вошедшие пользователи, автор всегда берётся из токена.
 // Опубликованные отзывы обзорщика — в api/reviewers/{id}/reviews.
 [Authorize]
-public class ReviewsController(IReviewAppService reviewAppService) : BaseController
+public class ReviewsController(IReviewAppService reviewAppService, IReviewVoteAppService voteAppService) : BaseController
 {
     #region Reviews
 
@@ -63,6 +63,26 @@ public class ReviewsController(IReviewAppService reviewAppService) : BaseControl
 
         return NoContent();
     }
+
+    #endregion
+
+    #region Votes
+
+    // Голоса и число комментариев сразу нескольких отзывов: ?reviewIds=…&reviewIds=…. Отдельно от самих отзывов, потому
+    // что отзывы сайт кэширует, а голоса меняются часто и зависят от того, кто смотрит.
+    [AllowAnonymous]
+    [HttpGet("reactions")]
+    public async Task<ActionResult<List<ReviewReactionsViewModel>>> GetReactions([FromQuery] List<Guid> reviewIds) =>
+        await voteAppService.GetReactionsAsync(reviewIds, CurrentUserIdOrNull);
+
+    // Поставить или сменить голос. За свой отзыв голосовать нельзя.
+    [HttpPut("{id:guid}/vote")]
+    public async Task<ActionResult<ReviewReactionsViewModel>> Vote(Guid id, VoteViewModel vote) =>
+        await voteAppService.VoteAsync(CurrentUserId, id, vote);
+
+    [HttpDelete("{id:guid}/vote")]
+    public async Task<ActionResult<ReviewReactionsViewModel>> ClearVote(Guid id) =>
+        await voteAppService.ClearVoteAsync(CurrentUserId, id);
 
     #endregion
 

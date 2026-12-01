@@ -45,6 +45,17 @@ public static class TestData
     public static Task<Badge> BadgeAsync(ReReviewerDbContext db) =>
         SaveAsync(db, new Badge { Title = Unique("Badge") });
 
+    // Опубликованный отзыв нового пользователя о новом обзорщике — сразу в базу, минуя модерацию.
+    public static async Task<Review> PublishedReviewAsync(ReReviewerDbContext db) =>
+        await SaveAsync(db, new Review
+        {
+            UserId = (await UserAsync(db)).Id,
+            ReviewerId = (await ReviewerAsync(db)).Id,
+            Text = "Text",
+            Score = 7,
+            Status = ReviewStatus.Published
+        });
+
     public static Task<Material> MaterialAsync(ReReviewerDbContext db, Guid reviewerId, Guid gameId) =>
         SaveAsync(db, new Material
         {

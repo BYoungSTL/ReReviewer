@@ -30,6 +30,9 @@ public class ReReviewerDbContext : DbContext
     public DbSet<UserAvatar> UserAvatars => Set<UserAvatar>();
     public DbSet<BadgeNomination> BadgeNominations => Set<BadgeNomination>();
     public DbSet<MaterialSuggestion> MaterialSuggestions => Set<MaterialSuggestion>();
+    public DbSet<ReviewVote> ReviewVotes => Set<ReviewVote>();
+    public DbSet<ReviewComment> ReviewComments => Set<ReviewComment>();
+    public DbSet<ReviewCommentVote> ReviewCommentVotes => Set<ReviewCommentVote>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -53,6 +56,9 @@ public class ReReviewerDbContext : DbContext
         UserAvatarConfiguration(modelBuilder.Entity<UserAvatar>());
         BadgeNominationConfiguration(modelBuilder.Entity<BadgeNomination>());
         MaterialSuggestionConfiguration(modelBuilder.Entity<MaterialSuggestion>());
+        ReviewVoteConfiguration(modelBuilder.Entity<ReviewVote>());
+        ReviewCommentConfiguration(modelBuilder.Entity<ReviewComment>());
+        ReviewCommentVoteConfiguration(modelBuilder.Entity<ReviewCommentVote>());
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -439,6 +445,84 @@ public class ReReviewerDbContext : DbContext
             .HasOne(e => e.Review)
             .WithMany(e => e.MaterialSuggestions)
             .HasForeignKey(e => e.ReviewId)
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+
+    // Голоса и комментарии удаляются вместе с отзывом. Каскада от пользователя у них нет: SQL Server не даст второй путь
+    // Users → Reviews → … рядом с прямым Users → …. При удалении аккаунта их убирает UserService.
+    private void ReviewVoteConfiguration(EntityTypeBuilder<ReviewVote> builder)
+    {
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Id).IsRequired();
+        builder.Property(e => e.Type).IsRequired().HasConversion<string>().HasMaxLength(20);
+        builder.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+        builder.HasIndex(e => new { e.ReviewId, e.UserId }).IsUnique();
+
+        builder
+            .HasOne(e => e.Review)
+            .WithMany(e => e.Votes)
+            .HasForeignKey(e => e.ReviewId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(e => e.User)
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+
+    private void ReviewCommentConfiguration(EntityTypeBuilder<ReviewComment> builder)
+    {
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Id).IsRequired();
+        builder.Property(e => e.Text).IsRequired().HasMaxLength(2000);
+        builder.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+        builder.HasIndex(e => new { e.ReviewId, e.ParentId, e.CreatedAt });
+
+        builder
+            .HasOne(e => e.Review)
+            .WithMany(e => e.Comments)
+            .HasForeignKey(e => e.ReviewId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(e => e.User)
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Ссылка на ту же таблицу: каскад SQL Server здесь не допускает. Ответы убирает ReviewCommentService.
+        builder
+            .HasOne(e => e.Parent)
+            .WithMany(e => e.Replies)
+            .HasForeignKey(e => e.ParentId)
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+
+    private void ReviewCommentVoteConfiguration(EntityTypeBuilder<ReviewCommentVote> builder)
+    {
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Id).IsRequired();
+        builder.Property(e => e.Type).IsRequired().HasConversion<string>().HasMaxLength(20);
+        builder.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+        builder.HasIndex(e => new { e.CommentId, e.UserId }).IsUnique();
+
+        builder
+            .HasOne(e => e.Comment)
+            .WithMany(e => e.Votes)
+            .HasForeignKey(e => e.CommentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(e => e.User)
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
             .OnDelete(DeleteBehavior.NoAction);
     }
     #endregion

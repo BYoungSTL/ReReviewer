@@ -103,7 +103,7 @@ public class ReviewsControllerTests
         _reviews.GetReviewAsync(ReviewId).Returns(new ReviewViewModel { Id = ReviewId, UserId = AuthorId, Status = status });
 
     private ReviewsController Controller(ClaimsPrincipal user) =>
-        new(_reviews) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = user } } };
+        new(_reviews, Substitute.For<IReviewVoteAppService>()) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = user } } };
 
     private static ClaimsPrincipal Anonymous() =>
         new(new ClaimsIdentity());

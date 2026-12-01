@@ -4,7 +4,9 @@ import { Suspense } from "react";
 import { Avatar } from "@/components/avatar";
 import { ReviewsList } from "@/components/reviews-list";
 import { getPublicUser, getUserReviews, isGuid } from "@/lib/api/public";
+import { getCurrentUser } from "@/lib/auth/session";
 import { avatarUrl } from "@/lib/avatar";
+import { getReactions } from "@/lib/discussion/server";
 import { formatDate } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
@@ -43,6 +45,7 @@ async function UserProfile({ locale, params }: { locale: Locale } & Pick<PagePro
   const [user, reviews] = await Promise.all([getPublicUser(id), getUserReviews(id)]);
   if (!user) notFound();
   if (user.reviewerId) redirect(`/reviewers/${user.reviewerId}?tab=written`);
+  const [viewer, reactions] = await Promise.all([getCurrentUser(), getReactions(reviews.items.map((review) => review.id))]);
 
   return (
     <div className="flex flex-col gap-7">
@@ -58,7 +61,7 @@ async function UserProfile({ locale, params }: { locale: Locale } & Pick<PagePro
         <h2 className="font-display text-xl font-bold">
           {t.reviews} <span className="font-medium text-muted-foreground">{reviews.totalCount}</span>
         </h2>
-        <ReviewsList source={{ kind: "user", id }} firstPage={reviews} />
+        <ReviewsList source={{ kind: "user", id }} firstPage={reviews} firstReactions={reactions} viewerId={viewer?.id ?? null} />
       </section>
     </div>
   );

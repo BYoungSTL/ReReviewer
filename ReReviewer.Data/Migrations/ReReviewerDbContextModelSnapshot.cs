@@ -394,6 +394,77 @@ namespace ReReviewer.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ReReviewer.Data.Entities.ReviewComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ReviewId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ReviewId", "ParentId", "CreatedAt");
+
+                    b.ToTable("ReviewComments");
+                });
+
+            modelBuilder.Entity("ReReviewer.Data.Entities.ReviewCommentVote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CommentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("CommentId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("ReviewCommentVotes");
+                });
+
             modelBuilder.Entity("ReReviewer.Data.Entities.ReviewCriterionScore", b =>
                 {
                     b.Property<Guid>("ReviewId")
@@ -413,6 +484,38 @@ namespace ReReviewer.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_ReviewCriterionScores_Score", "[Score] BETWEEN 0 AND 100");
                         });
+                });
+
+            modelBuilder.Entity("ReReviewer.Data.Entities.ReviewVote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid>("ReviewId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ReviewId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("ReviewVotes");
                 });
 
             modelBuilder.Entity("ReReviewer.Data.Entities.Reviewer", b =>
@@ -842,6 +945,50 @@ namespace ReReviewer.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ReReviewer.Data.Entities.ReviewComment", b =>
+                {
+                    b.HasOne("ReReviewer.Data.Entities.ReviewComment", "Parent")
+                        .WithMany("Replies")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ReReviewer.Data.Entities.Review", "Review")
+                        .WithMany("Comments")
+                        .HasForeignKey("ReviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ReReviewer.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Parent");
+
+                    b.Navigation("Review");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ReReviewer.Data.Entities.ReviewCommentVote", b =>
+                {
+                    b.HasOne("ReReviewer.Data.Entities.ReviewComment", "Comment")
+                        .WithMany("Votes")
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ReReviewer.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Comment");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("ReReviewer.Data.Entities.ReviewCriterionScore", b =>
                 {
                     b.HasOne("ReReviewer.Data.Entities.Criterion", "Criterion")
@@ -859,6 +1006,25 @@ namespace ReReviewer.Data.Migrations
                     b.Navigation("Criterion");
 
                     b.Navigation("Review");
+                });
+
+            modelBuilder.Entity("ReReviewer.Data.Entities.ReviewVote", b =>
+                {
+                    b.HasOne("ReReviewer.Data.Entities.Review", "Review")
+                        .WithMany("Votes")
+                        .HasForeignKey("ReviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ReReviewer.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Review");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ReReviewer.Data.Entities.Reviewer", b =>
@@ -987,9 +1153,20 @@ namespace ReReviewer.Data.Migrations
 
             modelBuilder.Entity("ReReviewer.Data.Entities.Review", b =>
                 {
+                    b.Navigation("Comments");
+
                     b.Navigation("CriterionScores");
 
                     b.Navigation("MaterialSuggestions");
+
+                    b.Navigation("Votes");
+                });
+
+            modelBuilder.Entity("ReReviewer.Data.Entities.ReviewComment", b =>
+                {
+                    b.Navigation("Replies");
+
+                    b.Navigation("Votes");
                 });
 
             modelBuilder.Entity("ReReviewer.Data.Entities.Reviewer", b =>

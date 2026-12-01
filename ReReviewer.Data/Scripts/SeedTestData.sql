@@ -339,6 +339,43 @@ INSERT INTO ReviewCriterionScores (ReviewId, CriterionId, Score) VALUES
     (@v12, @cObjectivity, 70), (@v12, @cDepth, 40),  (@v12, @cDelivery, 80), (@v12, @cKnowledge, 60),
     (@v13, @cObjectivity, 60), (@v13, @cDepth, 70),  (@v13, @cDelivery, 75), (@v13, @cKnowledge, 80);
 
+-----------------------------------------------------------------------------------------------
+-- Обсуждение опубликованных отзывов: голоса, комментарии с ответами, удалённый комментарий с ответом
+-----------------------------------------------------------------------------------------------
+
+-- За свой отзыв и свой комментарий голосовать нельзя.
+INSERT INTO ReviewVotes (Id, ReviewId, UserId, Type, CreatedAt) VALUES
+    (NEWID(), @v01, @uMaria,  N'Like',    '2026-08-11T09:00:00'),
+    (NEWID(), @v01, @uDmitry, N'Like',    '2026-08-11T10:30:00'),
+    (NEWID(), @v01, @uOlga,   N'Dislike', '2026-08-12T20:15:00'),
+    (NEWID(), @v02, @uAlex,   N'Like',    '2026-08-16T08:40:00'),
+    (NEWID(), @v02, @uIvan,   N'Dislike', '2026-08-16T12:00:00'),
+    (NEWID(), @v06, @uDmitry, N'Like',    '2026-08-13T18:00:00'),
+    (NEWID(), @v08, @uMaria,  N'Like',    '2026-08-31T11:20:00');
+
+DECLARE @k01 UNIQUEIDENTIFIER = '77777777-0000-0000-0000-000000000001';
+DECLARE @k02 UNIQUEIDENTIFIER = '77777777-0000-0000-0000-000000000002';
+DECLARE @k03 UNIQUEIDENTIFIER = '77777777-0000-0000-0000-000000000003';
+DECLARE @k04 UNIQUEIDENTIFIER = '77777777-0000-0000-0000-000000000004';
+DECLARE @k05 UNIQUEIDENTIFIER = '77777777-0000-0000-0000-000000000005';
+DECLARE @k06 UNIQUEIDENTIFIER = '77777777-0000-0000-0000-000000000006';
+
+-- Сначала комментарии верхнего уровня, потом ответы на них. У удалённого (@k04) нет автора и текста.
+INSERT INTO ReviewComments (Id, ReviewId, ParentId, UserId, Text, CreatedAt, DeletedAt) VALUES
+    (@k01, @v01, NULL, @uMaria, N'Про прокачку согласна: после его видео я перестала распределять очки наугад.', '2026-08-11T09:05:00', NULL),
+    (@k02, @v02, NULL, @uIvan,  N'Справедливо. В следующих роликах предупреждаю о спойлерах в начале.',           '2026-08-16T12:05:00', NULL),
+    (@k03, @v06, NULL, @uOlga,  N'А какой её разбор посоветуете посмотреть первым?',                              '2026-08-13T19:00:00', NULL),
+    (@k04, @v08, NULL, NULL,    N'',                                                                              '2026-08-31T10:00:00', '2026-09-01T08:00:00');
+INSERT INTO ReviewComments (Id, ReviewId, ParentId, UserId, Text, CreatedAt, DeletedAt) VALUES
+    (@k05, @v02, @k02, @uMaria, N'Спасибо, что ответили!',                                  '2026-08-16T13:10:00', NULL),
+    (@k06, @v08, @k04, @uDmitry, N'Не соглашусь: ролик про Dead Space как раз самый сильный.', '2026-08-31T10:40:00', NULL);
+
+INSERT INTO ReviewCommentVotes (Id, CommentId, UserId, Type, CreatedAt) VALUES
+    (NEWID(), @k01, @uAlex,  N'Like',    '2026-08-11T12:00:00'),
+    (NEWID(), @k02, @uMaria, N'Like',    '2026-08-16T13:00:00'),
+    (NEWID(), @k02, @uAlex,  N'Like',    '2026-08-16T14:00:00'),
+    (NEWID(), @k06, @uOlga,  N'Dislike', '2026-08-31T11:00:00');
+
 COMMIT TRANSACTION;
 
 DECLARE @summary NVARCHAR(400) = CONCAT(
