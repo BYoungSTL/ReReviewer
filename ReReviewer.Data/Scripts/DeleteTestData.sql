@@ -66,7 +66,7 @@ JOIN Reviews r ON r.Id = s.ReviewId
 WHERE r.ReviewerId IN (SELECT Id FROM @testReviewers)
    OR r.UserId IN (SELECT Id FROM @testUsers);
 
--- Баллы по критериям и ссылки на материалы удаляются вместе с отзывами каскадом.
+-- Баллы по критериям, ссылки на материалы, голоса и обсуждение удаляются вместе с отзывами каскадом.
 DELETE FROM Reviews
 WHERE ReviewerId IN (SELECT Id FROM @testReviewers)
    OR UserId IN (SELECT Id FROM @testUsers);
@@ -94,6 +94,23 @@ WHERE g.Id IN (SELECT Id FROM @testGames)
 SET @games = @@ROWCOUNT;
 
 SET @keptGames = (SELECT COUNT(*) FROM Games WHERE Id IN (SELECT Id FROM @testGames));
+
+-- Голоса и комментарии тестовых пользователей под вашими отзывами: каскада от пользователя у них нет (как в UserService).
+-- Комментарий, на который ответили вы, остаётся удалённым — без автора и текста.
+DELETE FROM ReviewVotes WHERE UserId IN (SELECT Id FROM @testUsers);
+DELETE FROM ReviewCommentVotes WHERE UserId IN (SELECT Id FROM @testUsers);
+DELETE FROM ReviewComments WHERE UserId IN (SELECT Id FROM @testUsers) AND ParentId IS NOT NULL;
+DELETE c FROM ReviewComments c
+WHERE c.UserId IN (SELECT Id FROM @testUsers)
+  AND NOT EXISTS (SELECT 1 FROM ReviewComments r WHERE r.ParentId = c.Id);
+DELETE v FROM ReviewCommentVotes v
+JOIN ReviewComments c ON c.Id = v.CommentId
+WHERE c.UserId IN (SELECT Id FROM @testUsers);
+UPDATE ReviewComments SET UserId = NULL, Text = N'', DeletedAt = SYSUTCDATETIME()
+WHERE UserId IN (SELECT Id FROM @testUsers);
+DELETE c FROM ReviewComments c
+WHERE c.DeletedAt IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM ReviewComments r WHERE r.ParentId = c.Id);
 
 -- Роли, номинации и заявки на материалы пользователей удаляются каскадом; если к тестовому аккаунту был привязан ваш обзорщик, привязка сбрасывается.
 DELETE FROM Users

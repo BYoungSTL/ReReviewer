@@ -27,5 +27,8 @@ public class Review : Entity<Guid>
 
     // Новые материалы, которые автор добавил в отзыв. Они проверяются вместе с отзывом (см. MaterialSuggestion).
     public virtual ICollection<MaterialSuggestion> MaterialSuggestions { get; set; } = [];
+
+    public virtual ICollection<ReviewVote> Votes { get; set; } = [];
+    public virtual ICollection<ReviewComment> Comments { get; set; } = [];
     #endregion
 }

@@ -45,6 +45,35 @@ public class UserService(ReReviewerDbContext context) : BaseService<User, Guid>(
         return user;
     }
 
+    // Голоса и комментарии пользователя каскадом не удаляются (см. ReReviewerDbContext), поэтому убираются здесь, одной
+    // транзакцией с аккаунтом. Чужие ответы остаются: комментарий с ними становится удалённым, без автора и текста.
+    public override async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
+
+        await Context.ReviewVotes.Where(v => v.UserId == id).ExecuteDeleteAsync(cancellationToken);
+        await Context.ReviewCommentVotes.Where(v => v.UserId == id).ExecuteDeleteAsync(cancellationToken);
+
+        // Сначала ответы: после них видно, на каких комментариях пользователя держатся ответы других людей.
+        var comments = Context.ReviewComments.Where(c => c.UserId == id);
+        await comments.Where(c => c.ParentId != null).ExecuteDeleteAsync(cancellationToken);
+        await comments.Where(c => !c.Replies.Any()).ExecuteDeleteAsync(cancellationToken);
+        await Context.ReviewCommentVotes.Where(v => v.Comment.UserId == id).ExecuteDeleteAsync(cancellationToken);
+        await comments.ExecuteUpdateAsync(
+            c => c
+                .SetProperty(x => x.DeletedAt, DateTime.UtcNow)
+                .SetProperty(x => x.Text, string.Empty)
+                .SetProperty(x => x.UserId, (Guid?)null),
+            cancellationToken);
+        // Места удалённых раньше комментариев, на которых держались только его ответы.
+        await Context.ReviewComments.Where(c => c.DeletedAt != null && !c.Replies.Any()).ExecuteDeleteAsync(cancellationToken);
+
+        var deleted = await base.DeleteAsync(id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return deleted;
+    }
+
     public async Task<User> RemoveAvatarAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         var user = await GetRequiredAsync(userId, cancellationToken);

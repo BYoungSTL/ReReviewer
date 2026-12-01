@@ -3,8 +3,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ReviewCard } from "@/components/review-card";
+import { ReviewDiscussion } from "@/components/review-discussion";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { failed, userApi } from "@/lib/api/client";
+import { getReactions } from "@/lib/discussion/server";
 import { formatDate, requestStatusLabel } from "@/lib/format";
 import { pageDictionary, pageLocale } from "@/lib/i18n/server";
 
@@ -67,11 +69,21 @@ async function MyReviews() {
       </p>
     );
 
+  // Голоса и комментарии есть только у опубликованных отзывов: остальных в ответе нет.
+  const published = reviews.filter((review) => review.status === "Published").map((review) => review.id);
+  const reactions = new Map((await getReactions(published)).map((r) => [r.reviewId, r]));
+
   return (
     <div className="flex flex-col gap-4">
-      {reviews.map((review) => (
-        <ReviewCard key={review.id} review={review} showReviewer own locale={locale} />
-      ))}
+      {reviews.map((review) => {
+        const found = review.id === null ? undefined : reactions.get(review.id);
+
+        return (
+          <ReviewCard key={review.id} review={review} showReviewer own locale={locale}>
+            {found && <ReviewDiscussion reactions={found} authorId={review.userId} viewerId={review.userId} />}
+          </ReviewCard>
+        );
+      })}
     </div>
   );
 }

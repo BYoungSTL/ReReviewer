@@ -9,9 +9,10 @@ import { ReviewsList } from "@/components/reviews-list";
 import { buttonVariants } from "@/components/ui/button";
 import { userApi } from "@/lib/api/client";
 import { getBadges, getReviewer, getReviewerMaterials, getReviewerRating, getReviewerReviews, getUserReviews, isGuid } from "@/lib/api/public";
-import type { MaterialViewModel, PagedViewModelOfReviewViewModel, ReviewerRatingViewModel, ReviewerViewModel } from "@/lib/api/schema";
+import type { MaterialViewModel, PagedViewModelOfReviewViewModel, ReviewerRatingViewModel, ReviewerViewModel, ReviewReactionsViewModel } from "@/lib/api/schema";
 import { getCurrentUser } from "@/lib/auth/session";
 import { avatarUrl } from "@/lib/avatar";
+import { getReactions } from "@/lib/discussion/server";
 import { formatDate, formatPercent, formatScore, materialFormatLabel } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -94,9 +95,10 @@ async function ReviewerProfile({ locale, params, searchParams }: { locale: Local
   // Номинировать можно на знаки, которых у обзорщика ещё нет. Свои номинации — только вошедшему и не владельцу:
   // свой профиль номинировать нельзя, и для владельца блока нет.
   const awardedIds = reviewer.badges.map((badge) => badge.badgeId);
-  const [catalog, nominatedIds] = await Promise.all([
+  const [catalog, nominatedIds, reactions] = await Promise.all([
     getBadges(),
     user && !isOwner ? myNominations(id) : Promise.resolve([]),
+    getReactions([...reviews.items, ...(written?.items ?? [])].map((review) => review.id)),
   ]);
   const nominatable = catalog
     .flatMap((badge) => (badge.id === null || awardedIds.includes(badge.id) ? [] : [{ id: badge.id, title: localTitle(badge.title, badge.titleEn, locale) }]));
@@ -143,6 +145,8 @@ async function ReviewerProfile({ locale, params, searchParams }: { locale: Local
                 written={written}
                 writtenBy={reviewer.userId}
                 showWritten={tab === WRITTEN_TAB}
+                reactions={reactions}
+                viewerId={user?.id ?? null}
                 locale={locale}
               />
             ) : (
@@ -150,7 +154,7 @@ async function ReviewerProfile({ locale, params, searchParams }: { locale: Local
                 <h2 className="font-display text-xl font-bold">
                   {t.reviews} <span className="font-medium text-muted-foreground">{reviews.totalCount}</span>
                 </h2>
-                <ReviewsList source={{ kind: "reviewer", id }} firstPage={reviews} />
+                <ReviewsList source={{ kind: "reviewer", id }} firstPage={reviews} firstReactions={reactions} viewerId={user?.id ?? null} />
               </>
             )}
           </section>
@@ -162,12 +166,14 @@ async function ReviewerProfile({ locale, params, searchParams }: { locale: Local
 
 // Две вкладки подтверждённого профиля: отзывы читателей об этом обзорщике и отзывы, которые он сам оставил
 // о других обзорщиках со своего аккаунта. Вкладки — ссылки: вкладка «От обзорщика» открывается по ?tab=written.
-function ReviewTabs({ id, about, written, writtenBy, showWritten, locale }: {
+function ReviewTabs({ id, about, written, writtenBy, showWritten, reactions, viewerId, locale }: {
   id: string;
   about: PagedViewModelOfReviewViewModel;
   written: PagedViewModelOfReviewViewModel;
   writtenBy: string;
   showWritten: boolean;
+  reactions: ReviewReactionsViewModel[];
+  viewerId: string | null;
   locale: Locale;
 }) {
   const t = getDictionary(locale).reviewer;
@@ -196,8 +202,8 @@ function ReviewTabs({ id, about, written, writtenBy, showWritten, locale }: {
       </nav>
       {/* key — чтобы при смене вкладки список начинался заново, а не с подгруженных страниц другой вкладки. */}
       {showWritten
-        ? <ReviewsList key="written" source={{ kind: "user", id: writtenBy }} firstPage={written} />
-        : <ReviewsList key="about" source={{ kind: "reviewer", id }} firstPage={about} />}
+        ? <ReviewsList key="written" source={{ kind: "user", id: writtenBy }} firstPage={written} firstReactions={reactions} viewerId={viewerId} />
+        : <ReviewsList key="about" source={{ kind: "reviewer", id }} firstPage={about} firstReactions={reactions} viewerId={viewerId} />}
     </>
   );
 }
