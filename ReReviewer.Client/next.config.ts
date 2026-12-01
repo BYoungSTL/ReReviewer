@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Страница 404 для адресов, которых нет: корневой layout внутри [lang], и обычный not-found.tsx её не покрывает.
+    globalNotFound: true,
+  },
   turbopack: {
     rules: {
       "*.css": {

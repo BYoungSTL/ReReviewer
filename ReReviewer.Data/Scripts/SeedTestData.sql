@@ -61,9 +61,12 @@ DECLARE @gStrategy INT = (SELECT Id FROM Genres WHERE Title = N'Strategy');
 DECLARE @gIndie    INT = (SELECT Id FROM Genres WHERE Title = N'Indie');
 DECLARE @gHorror   INT = (SELECT Id FROM Genres WHERE Title = N'Horror');
 
-INSERT INTO Badges (Title)
-SELECT v.Title
-FROM (VALUES (N'Объективный'), (N'Глубокий разбор'), (N'Без спойлеров'), (N'Ветеран индустрии')) AS v(Title)
+INSERT INTO Badges (Title, TitleEn)
+SELECT v.Title, v.TitleEn
+FROM (VALUES (N'Объективный',       N'Unbiased'),
+             (N'Глубокий разбор',   N'In-depth analysis'),
+             (N'Без спойлеров',     N'Spoiler-free'),
+             (N'Ветеран индустрии', N'Industry veteran')) AS v(Title, TitleEn)
 WHERE NOT EXISTS (SELECT 1 FROM Badges b WHERE b.Title = v.Title);
 
 DECLARE @bObjective  INT = (SELECT Id FROM Badges WHERE Title = N'Объективный');
@@ -71,29 +74,19 @@ DECLARE @bDeep       INT = (SELECT Id FROM Badges WHERE Title = N'Глубоки
 DECLARE @bNoSpoilers INT = (SELECT Id FROM Badges WHERE Title = N'Без спойлеров');
 DECLARE @bVeteran    INT = (SELECT Id FROM Badges WHERE Title = N'Ветеран индустрии');
 
--- Четыре общих критерия (GenreId = NULL) и три жанровых.
-INSERT INTO Criteria (Title, GenreId)
-SELECT v.Title, v.GenreId
-FROM (VALUES
-    (N'Объективность', NULL),
-    (N'Глубина анализа', NULL),
-    (N'Подача', NULL),
-    (N'Знание игры', NULL),
-    (N'Разбор билдов', @gRpg),
-    (N'Анализ баланса', @gStrategy),
-    (N'Атмосфера и напряжение', @gHorror)
-) AS v(Title, GenreId)
-WHERE NOT EXISTS (
-    SELECT 1 FROM Criteria c
-    WHERE c.Title = v.Title AND (c.GenreId = v.GenreId OR (c.GenreId IS NULL AND v.GenreId IS NULL)));
+-- Четыре критерия оценки. Все обязательны в каждом отзыве.
+INSERT INTO Criteria (Title, TitleEn)
+SELECT v.Title, v.TitleEn
+FROM (VALUES (N'Объективность',   N'Objectivity'),
+             (N'Глубина анализа', N'Depth of analysis'),
+             (N'Подача',          N'Presentation'),
+             (N'Знание игры',     N'Game knowledge')) AS v(Title, TitleEn)
+WHERE NOT EXISTS (SELECT 1 FROM Criteria c WHERE c.Title = v.Title);
 
-DECLARE @cObjectivity INT = (SELECT TOP 1 Id FROM Criteria WHERE Title = N'Объективность' AND GenreId IS NULL ORDER BY Id);
-DECLARE @cDepth       INT = (SELECT TOP 1 Id FROM Criteria WHERE Title = N'Глубина анализа' AND GenreId IS NULL ORDER BY Id);
-DECLARE @cDelivery    INT = (SELECT TOP 1 Id FROM Criteria WHERE Title = N'Подача' AND GenreId IS NULL ORDER BY Id);
-DECLARE @cKnowledge   INT = (SELECT TOP 1 Id FROM Criteria WHERE Title = N'Знание игры' AND GenreId IS NULL ORDER BY Id);
-DECLARE @cBuilds      INT = (SELECT TOP 1 Id FROM Criteria WHERE Title = N'Разбор билдов' AND GenreId = @gRpg ORDER BY Id);
-DECLARE @cBalance     INT = (SELECT TOP 1 Id FROM Criteria WHERE Title = N'Анализ баланса' AND GenreId = @gStrategy ORDER BY Id);
-DECLARE @cAtmosphere  INT = (SELECT TOP 1 Id FROM Criteria WHERE Title = N'Атмосфера и напряжение' AND GenreId = @gHorror ORDER BY Id);
+DECLARE @cObjectivity INT = (SELECT TOP 1 Id FROM Criteria WHERE Title = N'Объективность' ORDER BY Id);
+DECLARE @cDepth       INT = (SELECT TOP 1 Id FROM Criteria WHERE Title = N'Глубина анализа' ORDER BY Id);
+DECLARE @cDelivery    INT = (SELECT TOP 1 Id FROM Criteria WHERE Title = N'Подача' ORDER BY Id);
+DECLARE @cKnowledge   INT = (SELECT TOP 1 Id FROM Criteria WHERE Title = N'Знание игры' ORDER BY Id);
 
 -----------------------------------------------------------------------------------------------
 -- Пользователи
@@ -221,6 +214,24 @@ INSERT INTO ReviewerBadges (ReviewerId, BadgeId, AwardedAt) VALUES
     (@rMaxim, @bVeteran,    '2026-09-01T00:00:00'),
     (@rKate,  @bNoSpoilers, '2026-10-01T00:00:00');
 
+-- Номинации на знаки, которых у обзорщика ещё нет: их видит модератор на /admin/badges с числом номинаций.
+-- Иван номинирует только других: свой профиль номинировать нельзя.
+INSERT INTO BadgeNominations (Id, UserId, ReviewerId, BadgeId, CreatedAt) VALUES
+    (NEWID(), @uAlex,   @rIvan,   @bDeep,       '2026-10-02T10:00:00'),
+    (NEWID(), @uMaria,  @rIvan,   @bDeep,       '2026-10-05T18:30:00'),
+    (NEWID(), @uDmitry, @rIvan,   @bDeep,       '2026-10-11T09:15:00'),
+    (NEWID(), @uOlga,   @rAnna,   @bVeteran,    '2026-10-07T20:00:00'),
+    (NEWID(), @uAlex,   @rAnna,   @bVeteran,    '2026-10-15T12:40:00'),
+    (NEWID(), @uIvan,   @rMaxim,  @bObjective,  '2026-10-20T16:10:00'),
+    (NEWID(), @uDmitry, @rSergey, @bObjective,  '2026-10-22T08:05:00'),
+    (NEWID(), @uOlga,   @rKate,   @bDeep,       '2026-10-24T21:30:00');
+
+-- Материалы, которые предложили читатели: две заявки ждут модератора на /admin/materials, одна отклонена.
+INSERT INTO MaterialSuggestions (Id, UserId, ReviewerId, GameId, Title, Url, Format, PublishedAt, Status, CreatedAt, DecidedAt) VALUES
+    (NEWID(), @uMaria, @rKate,   @gmRe4,   N'Resident Evil 4: ремейк за двадцать минут', N'https://example.com/kate/re4-remake-in-20-minutes', N'Video',   '2023-04-02', N'Pending',  '2026-10-26T19:20:00', NULL),
+    (NEWID(), @uAlex,  @rNikita, @gmHades, N'Hades: почему в неё возвращаешься',         N'https://example.com/nikita/why-hades-keeps-you',    N'Article', NULL,         N'Pending',  '2026-10-27T11:05:00', NULL),
+    (NEWID(), @uOlga,  @rSergey, @gmCiv6,  N'Civilization VI: тир-лист цивилизаций',     N'https://example.com/sergey/civ6-tier-list-stream',  N'Stream',  '2024-02-10', N'Rejected', '2026-10-12T08:40:00', '2026-10-13T10:00:00');
+
 -----------------------------------------------------------------------------------------------
 -- Материалы обзорщиков (OriginalScore — оценка игре по шкале 0–10, NULL — без оценки)
 -----------------------------------------------------------------------------------------------
@@ -308,18 +319,25 @@ INSERT INTO ReviewMaterials (ReviewsId, MaterialsId) VALUES
     (@v11, @m14),
     (@v13, @m10);
 
+-- Новый материал, который автор добавил прямо в отзыв: решается вместе с отзывом @v12 (он на модерации).
+INSERT INTO MaterialSuggestions (Id, UserId, ReviewerId, GameId, ReviewId, Title, Url, Format, PublishedAt, Status, CreatedAt, DecidedAt) VALUES
+    (NEWID(), @uOlga, @rNikita, @gmHades, @v12, N'Hades: первый побег на стриме', N'https://example.com/nikita/hades-first-escape-stream', N'Stream', '2024-05-18', N'Pending', '2026-10-26T08:30:00', NULL);
+
+-- Оценка по критерию — процент от 0 до 100. Все четыре критерия обязательны в каждом отзыве.
 INSERT INTO ReviewCriterionScores (ReviewId, CriterionId, Score) VALUES
-    (@v01, @cObjectivity, 9), (@v01, @cDepth, 10), (@v01, @cBuilds, 9),
-    (@v02, @cObjectivity, 7), (@v02, @cDelivery, 8),
-    (@v03, @cObjectivity, 3),
-    (@v05, @cObjectivity, 5), (@v05, @cKnowledge, 7),
-    (@v06, @cDepth, 10), (@v06, @cBalance, 10), (@v06, @cDelivery, 9),
-    (@v07, @cObjectivity, 8),
-    (@v08, @cAtmosphere, 10), (@v08, @cDelivery, 9),
-    (@v09, @cDepth, 8),
-    (@v10, @cDelivery, 9), (@v10, @cKnowledge, 8),
-    (@v11, @cBalance, 6), (@v11, @cObjectivity, 7),
-    (@v13, @cKnowledge, 8), (@v13, @cObjectivity, 6);
+    (@v01, @cObjectivity, 90), (@v01, @cDepth, 100), (@v01, @cDelivery, 85), (@v01, @cKnowledge, 90),
+    (@v02, @cObjectivity, 70), (@v02, @cDepth, 65),  (@v02, @cDelivery, 80), (@v02, @cKnowledge, 75),
+    (@v03, @cObjectivity, 30), (@v03, @cDepth, 50),  (@v03, @cDelivery, 55), (@v03, @cKnowledge, 60),
+    (@v04, @cObjectivity, 10), (@v04, @cDepth, 10),  (@v04, @cDelivery, 10), (@v04, @cKnowledge, 10),
+    (@v05, @cObjectivity, 50), (@v05, @cDepth, 70),  (@v05, @cDelivery, 60), (@v05, @cKnowledge, 70),
+    (@v06, @cObjectivity, 95), (@v06, @cDepth, 100), (@v06, @cDelivery, 90), (@v06, @cKnowledge, 100),
+    (@v07, @cObjectivity, 80), (@v07, @cDepth, 80),  (@v07, @cDelivery, 60), (@v07, @cKnowledge, 80),
+    (@v08, @cObjectivity, 85), (@v08, @cDepth, 85),  (@v08, @cDelivery, 90), (@v08, @cKnowledge, 90),
+    (@v09, @cObjectivity, 80), (@v09, @cDepth, 80),  (@v09, @cDelivery, 85), (@v09, @cKnowledge, 80),
+    (@v10, @cObjectivity, 75), (@v10, @cDepth, 70),  (@v10, @cDelivery, 90), (@v10, @cKnowledge, 80),
+    (@v11, @cObjectivity, 70), (@v11, @cDepth, 75),  (@v11, @cDelivery, 60), (@v11, @cKnowledge, 65),
+    (@v12, @cObjectivity, 70), (@v12, @cDepth, 40),  (@v12, @cDelivery, 80), (@v12, @cKnowledge, 60),
+    (@v13, @cObjectivity, 60), (@v13, @cDepth, 70),  (@v13, @cDelivery, 75), (@v13, @cKnowledge, 80);
 
 COMMIT TRANSACTION;
 

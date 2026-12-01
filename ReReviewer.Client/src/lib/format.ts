@@ -1,56 +1,56 @@
-// Даты — в UTC: сервер и браузер должны отрендерить одинаковую строку, иначе React увидит расхождение при гидратации.
-const dateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "long", timeZone: "UTC" });
+import { INTL_LOCALES, LOCALES, type Locale } from "@/lib/i18n/config";
 
-export const formatDate = (value: string) =>
-  dateFormat.format(new Date(value));
+// Форматы на каждый язык создаются один раз. Язык всюду обязателен: забытый найдёт проверка типов.
+const perLocale = <T>(create: (intlLocale: string) => T) =>
+  Object.fromEntries(LOCALES.map((locale) => [locale, create(INTL_LOCALES[locale])])) as Record<Locale, T>;
+
+// Даты — в UTC: сервер и браузер должны отрендерить одинаковую строку, иначе React увидит расхождение при гидратации.
+const dateFormats = perLocale((locale) => new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }));
+
+export const formatDate = (value: string, locale: Locale) =>
+  dateFormats[locale].format(new Date(value));
 
 // Оценки по шкале 1–10, средние — с одним знаком после запятой.
-export const formatScore = (value: number) =>
-  value.toLocaleString("ru-RU", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const scoreFormats = perLocale((locale) => new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 
-const STATUS_LABELS: Record<string, string> = {
-  Pending: "На модерации",
-  Published: "Опубликован",
-  Rejected: "Отклонён",
+export const formatScore = (value: number, locale: Locale) =>
+  scoreFormats[locale].format(value);
+
+const percentFormats = perLocale((locale) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }));
+
+// Процент от 0 до 100 — как «80 %» (по-английски «80%»). Так показываются оценки по критериям.
+export const formatPercent = (value: number, locale: Locale) =>
+  percentFormats[locale].format(value / 100);
+
+const STATUS_LABELS: Record<Locale, Record<string, string>> = {
+  ru: { Pending: "На модерации", Published: "Опубликован", Rejected: "Отклонён" },
+  en: { Pending: "In moderation", Published: "Published", Rejected: "Rejected" },
 };
 
-export const reviewStatusLabel = (status: string | null) =>
-  (status && STATUS_LABELS[status]) ?? status ?? "";
+export const reviewStatusLabel = (status: string | null, locale: Locale) =>
+  (status && STATUS_LABELS[locale][status]) ?? status ?? "";
 
 // Заявки на нового обзорщика и привязку профиля.
-const REQUEST_STATUS_LABELS: Record<string, string> = {
-  Pending: "На рассмотрении",
-  Approved: "Одобрена",
-  Rejected: "Отклонена",
+const REQUEST_STATUS_LABELS: Record<Locale, Record<string, string>> = {
+  ru: { Pending: "На рассмотрении", Approved: "Одобрена", Rejected: "Отклонена" },
+  en: { Pending: "Under review", Approved: "Approved", Rejected: "Rejected" },
 };
 
-export const requestStatusLabel = (status: string | null) =>
-  (status && REQUEST_STATUS_LABELS[status]) ?? status ?? "";
+export const requestStatusLabel = (status: string | null, locale: Locale) =>
+  (status && REQUEST_STATUS_LABELS[locale][status]) ?? status ?? "";
 
-const FORMAT_LABELS: Record<string, string> = {
-  Article: "Статья",
-  Video: "Видео",
-  Stream: "Стрим",
-  Podcast: "Подкаст",
+const FORMAT_LABELS: Record<Locale, Record<string, string>> = {
+  ru: { Article: "Статья", Video: "Видео", Stream: "Стрим", Podcast: "Подкаст" },
+  en: { Article: "Article", Video: "Video", Stream: "Stream", Podcast: "Podcast" },
 };
 
-export const materialFormatLabel = (format: string) =>
-  FORMAT_LABELS[format] ?? format;
+export const materialFormatLabel = (format: string, locale: Locale) =>
+  FORMAT_LABELS[locale][format] ?? format;
 
-const ROLE_LABELS: Record<string, string> = {
-  Admin: "Администратор",
-  Moderator: "Модератор",
+const ROLE_LABELS: Record<Locale, Record<string, string>> = {
+  ru: { Admin: "Администратор", Moderator: "Модератор" },
+  en: { Admin: "Administrator", Moderator: "Moderator" },
 };
 
-export const roleLabel = (role: string) =>
-  ROLE_LABELS[role] ?? role;
-
-// "1 отзыв", "3 отзыва", "5 отзывов".
-export function pluralize(count: number, one: string, few: string, many: string) {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return one;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
-
-  return many;
-}
+export const roleLabel = (role: string, locale: Locale) =>
+  ROLE_LABELS[locale][role] ?? role;

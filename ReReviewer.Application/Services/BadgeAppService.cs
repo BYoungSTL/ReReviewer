@@ -21,11 +21,17 @@ public class BadgeAppService(IBadgeService badgeService) : IBadgeAppService
     public async Task<bool> SaveBadgeAsync(BadgeViewModel badge)
     {
         var title = InputValidation.RequiredText(badge.Title, "Badge title");
+        var titleEn = InputValidation.OptionalText(badge.TitleEn, InputValidation.MaxTitleEnLength, "Badge English title");
 
-        var saved = await badgeService.SaveAsync(badge.Id, b => b.Title = title);
+        var saved = await badgeService.SaveAsync(badge.Id, b =>
+        {
+            b.Title = title;
+            b.TitleEn = titleEn;
+        });
 
         badge.Id = saved.Id;
         badge.Title = saved.Title;
+        badge.TitleEn = saved.TitleEn;
 
         return true;
     }
@@ -38,6 +44,7 @@ public class BadgeAppService(IBadgeService badgeService) : IBadgeAppService
         new()
         {
             Id = badge.Id,
-            Title = badge.Title
+            Title = badge.Title,
+            TitleEn = badge.TitleEn
         };
 }

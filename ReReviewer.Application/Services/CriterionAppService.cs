@@ -6,7 +6,9 @@ using ReReviewer.Data.Interfaces;
 
 namespace ReReviewer.Application.Services;
 
-public class CriterionAppService(ICriterionService criterionService, IGenreService genreService) : ICriterionAppService
+// Новый критерий сразу становится обязательным для новых отзывов и правок. В уже написанных отзывах его оценки нет:
+// на странице обзорщика он будет «без оценок», пока его не оценят.
+public class CriterionAppService(ICriterionService criterionService) : ICriterionAppService
 {
     public async Task<List<CriterionViewModel>> GetCriteriaAsync()
     {
@@ -21,18 +23,17 @@ public class CriterionAppService(ICriterionService criterionService, IGenreServi
     public async Task<bool> SaveCriterionAsync(CriterionViewModel criterion)
     {
         var title = InputValidation.RequiredText(criterion.Title, "Criterion title");
-
-        if (criterion.GenreId is { } genreId)
-            await genreService.GetRequiredAsync(genreId);
+        var titleEn = InputValidation.OptionalText(criterion.TitleEn, InputValidation.MaxTitleEnLength, "Criterion English title");
 
         var saved = await criterionService.SaveAsync(criterion.Id, c =>
         {
             c.Title = title;
-            c.GenreId = criterion.GenreId;
+            c.TitleEn = titleEn;
         });
 
         criterion.Id = saved.Id;
         criterion.Title = saved.Title;
+        criterion.TitleEn = saved.TitleEn;
 
         return true;
     }
@@ -46,7 +47,6 @@ public class CriterionAppService(ICriterionService criterionService, IGenreServi
         {
             Id = criterion.Id,
             Title = criterion.Title,
-            GenreId = criterion.GenreId,
-            GenreTitle = criterion.Genre?.Title
+            TitleEn = criterion.TitleEn
         };
 }

@@ -1,11 +1,13 @@
 import { cn } from "cn";
 import { formatScore } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/config";
 import { SCORE_BG, scoreTone } from "@/lib/score";
 
 // Оценка на цветной плашке. Средние пишутся с одним знаком после запятой (9,0), оценки отзывов — целыми.
-export function ScoreBadge({ score, average = false, size = "md", className }: {
+export function ScoreBadge({ score, average = false, locale, size = "md", className }: {
   score: number;
   average?: boolean;
+  locale: Locale;
   size?: "sm" | "md" | "lg";
   className?: string;
 }) {
@@ -20,7 +22,7 @@ export function ScoreBadge({ score, average = false, size = "md", className }: {
         className,
       )}
     >
-      {average ? formatScore(score) : score}
+      {average ? formatScore(score, locale) : score}
     </span>
   );
 }

@@ -1,22 +1,28 @@
 "use client";
 
 import { useActionState } from "react";
+import { NewMaterialsField } from "@/components/new-materials-field";
+import { PercentSlider } from "@/components/percent-slider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { CriterionViewModel, MaterialViewModel } from "@/lib/api/schema";
 import { formatDate, materialFormatLabel } from "@/lib/format";
+import { localTitle } from "@/lib/i18n/local-title";
+import { useDictionary, useLocale } from "@/lib/i18n/provider";
 import type { ReviewFormState, ReviewFormValues } from "@/lib/reviews/actions";
+import { CRITERION_FIELD, REQUIRED_CRITERION_FIELD } from "@/lib/reviews/criteria";
 
 const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-// Форма нового отзыва и правки своего. Обязательны только оценка и текст:
-// без критериев и материалов отзыв говорит о работе обзорщика в целом.
-export function ReviewForm({ action, materials, criteria, initialValues, submitLabel, pendingLabel, hint }: {
+// Форма нового отзыва и правки своего. Обязательны оценка, текст и все критерии — процентом от 0 до 100.
+// Материалы — по желанию: без них отзыв говорит о работе обзорщика в целом. Материал, которого у обзорщика ещё нет,
+// добавляется прямо в отзыв: модератор проверит его вместе с отзывом и при одобрении добавит обзорщику.
+export function ReviewForm({ action, materials, games, criteria, initialValues, submitLabel, pendingLabel, hint }: {
   action: (state: ReviewFormState, form: FormData) => Promise<ReviewFormState>;
   materials: MaterialViewModel[];
+  games: { id: string; title: string }[];
   criteria: CriterionViewModel[];
   initialValues?: ReviewFormValues;
   submitLabel: string;
@@ -25,6 +31,8 @@ export function ReviewForm({ action, materials, criteria, initialValues, submitL
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   const values = state?.values ?? initialValues;
+  const locale = useLocale();
+  const t = useDictionary().reviewForm;
 
   return (
     <form action={formAction} className="flex flex-col gap-8">
@@ -35,7 +43,7 @@ export function ReviewForm({ action, materials, criteria, initialValues, submitL
       )}
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="text-sm font-medium">Общая оценка</legend>
+        <legend className="text-sm font-medium">{t.overall}</legend>
         <div className="flex flex-wrap gap-1.5">
           {SCORES.map((score) => (
             <label key={score}>
@@ -53,55 +61,51 @@ export function ReviewForm({ action, materials, criteria, initialValues, submitL
             </label>
           ))}
         </div>
-        <p className="text-sm text-muted-foreground">1 — совсем не доверяю, 10 — лучший источник мнений об играх.</p>
+        <p className="text-sm text-muted-foreground">{t.scaleHint}</p>
       </fieldset>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="text">Отзыв</Label>
+        <Label htmlFor="text">{t.text}</Label>
         <Textarea
           id="text"
           name="text"
           rows={8}
           required
-          placeholder="Чем полезны или, наоборот, плохи материалы этого обзорщика?"
+          placeholder={t.textPlaceholder}
           defaultValue={values?.text}
         />
       </div>
 
       {criteria.length > 0 && (
         <fieldset className="flex flex-col gap-3">
-          <legend className="text-sm font-medium">Оценки по критериям</legend>
-          <p className="text-sm text-muted-foreground">Необязательно: оцените только то, о чём можете судить.</p>
-          <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+          <legend className="text-sm font-medium">{t.criteria}</legend>
+          <p className="text-sm text-muted-foreground">{t.criteriaHint}</p>
+          <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
             {criteria.map((criterion) => {
-              const score = values?.criterionScores[String(criterion.id)] ?? "";
+              const id = String(criterion.id);
+              const score = initialValues?.criterionScores[id];
 
-              return <div key={criterion.id} className="flex items-center justify-between gap-4">
-                <Label htmlFor={`criterion-${criterion.id}`} className="font-normal">{criterion.title}</Label>
-                {/* У select React применяет defaultValue только при создании, поэтому key: иначе после ошибки оценка сбросится. */}
-                <NativeSelect
-                  key={score}
-                  id={`criterion-${criterion.id}`}
-                  name={`criterion-${criterion.id}`}
-                  size="sm"
-                  className="shrink-0"
-                  defaultValue={score}
-                >
-                  <NativeSelectOption value="">—</NativeSelectOption>
-                  {SCORES.map((score) => (
-                    <NativeSelectOption key={score} value={score}>{score}</NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>;
+              return (
+                <div key={id}>
+                  <PercentSlider
+                    id={`${CRITERION_FIELD}${id}`}
+                    name={`${CRITERION_FIELD}${id}`}
+                    label={localTitle(criterion.title, criterion.titleEn, locale)}
+                    defaultValue={score ? Number(score) : null}
+                  />
+                  {/* По этим пометкам Server Action проверяет, что каждый критерий оценён. */}
+                  <input type="hidden" name={REQUIRED_CRITERION_FIELD} value={id} />
+                </div>
+              );
             })}
           </div>
         </fieldset>
       )}
 
-      {materials.length > 0 && (
-        <fieldset className="flex flex-col gap-3">
-          <legend className="text-sm font-medium">О каких материалах отзыв</legend>
-          <p className="text-sm text-muted-foreground">Необязательно: можно писать о работе обзорщика в целом.</p>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-sm font-medium">{t.materials}</legend>
+        <p className="text-sm text-muted-foreground">{t.materialsOptional}</p>
+        {materials.length > 0 && (
           <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
             {materials.map((material) => (
               <li key={material.id}>
@@ -118,9 +122,9 @@ export function ReviewForm({ action, materials, criteria, initialValues, submitL
                     <span className="text-muted-foreground">
                       {[
                         material.gameTitle,
-                        materialFormatLabel(material.format),
+                        materialFormatLabel(material.format, locale),
                         material.outletName,
-                        material.publishedAt && formatDate(material.publishedAt),
+                        material.publishedAt && formatDate(material.publishedAt, locale),
                       ].filter(Boolean).join(" · ")}
                     </span>
                   </span>
@@ -128,8 +132,17 @@ export function ReviewForm({ action, materials, criteria, initialValues, submitL
               </li>
             ))}
           </ul>
-        </fieldset>
-      )}
+        )}
+        {games.length > 0 && (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {materials.length > 0 ? t.missingMaterial : t.noMaterials} {t.addHere}
+            </p>
+            {/* После ошибки блок создаётся заново с присланными значениями (см. NewMaterialsField). */}
+            <NewMaterialsField key={JSON.stringify(values?.newMaterials ?? [])} games={games} initial={values?.newMaterials ?? []} />
+          </>
+        )}
+      </fieldset>
 
       <div className="flex flex-col gap-2">
         <Button type="submit" size="lg" disabled={pending} className="self-start px-4">

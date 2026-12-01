@@ -54,7 +54,7 @@ public class AccessRulesTests(ApiFixture api)
 
         ("PUT", "api/users/me", SignedIn), ("PUT", "api/users/me/password", SignedIn),
         ("PUT", "api/users/me/avatar", SignedIn), ("DELETE", "api/users/me/avatar", SignedIn), ("PUT", "api/users/me/reviewer", SignedIn),
-        ("GET", $"api/users/{G}/avatar", Everyone),
+        ("GET", $"api/users/{G}/avatar", Everyone), ("GET", $"api/users/{G}/profile", Everyone), ("GET", $"api/users/{G}/reviews", Everyone),
         ("GET", "api/users", AdminOnly), ("GET", $"api/users/{G}", AdminOnly), ("POST", "api/users", AdminOnly),
         ("PUT", $"api/users/{G}", AdminOnly), ("DELETE", $"api/users/{G}", AdminOnly), ("PUT", $"api/users/{G}/roles", AdminOnly),
         ("POST", $"api/users/{G}/block", AdminOnly), ("POST", $"api/users/{G}/unblock", AdminOnly),
@@ -62,10 +62,18 @@ public class AccessRulesTests(ApiFixture api)
         ("POST", "api/suggestions", SignedIn), ("GET", "api/suggestions/my", SignedIn),
         ("GET", "api/suggestions/moderation", Staff), ("POST", $"api/suggestions/{G}/approve", Staff), ("POST", $"api/suggestions/{G}/reject", Staff),
 
+        ("POST", "api/materialsuggestions", SignedIn), ("GET", "api/materialsuggestions/my", SignedIn),
+        ("GET", "api/materialsuggestions/moderation", Staff),
+        ("POST", $"api/materialsuggestions/{G}/approve", Staff), ("POST", $"api/materialsuggestions/{G}/reject", Staff),
+
+        ("POST", "api/nominations", SignedIn), ("DELETE", $"api/nominations/{G}/{I}", SignedIn),
+        ("GET", $"api/nominations/my?reviewerId={G}", SignedIn),
+        ("GET", "api/nominations/moderation", Staff), ("POST", $"api/nominations/{G}/{I}/approve", Staff), ("POST", $"api/nominations/{G}/{I}/reject", Staff),
+
         ("POST", "api/claims", SignedIn), ("GET", "api/claims/my", SignedIn),
         ("GET", "api/claims/moderation", Staff), ("POST", $"api/claims/{G}/approve", Staff), ("POST", $"api/claims/{G}/reject", Staff),
 
-        ("GET", "api/auth/me", SignedIn)
+        ("GET", "api/auth/me", SignedIn), ("POST", "api/auth/refresh", SignedIn)
     ];
 
     public static TheoryData<string, string, string, string> Cases()

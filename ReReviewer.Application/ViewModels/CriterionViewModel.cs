@@ -1,5 +1,6 @@
 ﻿namespace ReReviewer.Application.ViewModels;
 
+// Критерий оценки обзорщика. Все критерии обязательны в каждом отзыве.
 public class CriterionViewModel
 {
     // Null — новый критерий, иначе — правка существующего.
@@ -7,12 +8,6 @@ public class CriterionViewModel
 
     public string Title { get; set; } = string.Empty;
 
-    // Null — критерий подходит для любого жанра.
-    public int? GenreId { get; set; }
-
-    #region Только чтение
-
-    public string? GenreTitle { get; set; }
-
-    #endregion
+    // Название на английском; null или пусто — перевода нет.
+    public string? TitleEn { get; set; }
 }

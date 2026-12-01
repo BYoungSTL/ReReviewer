@@ -18,9 +18,17 @@ public class ReviewViewModel
     public List<ReviewMaterialViewModel> Materials { get; set; } = [];
     public List<ReviewCriterionScoreViewModel> CriterionScores { get; set; } = [];
 
+    // Материалы, которых у обзорщика ещё нет. Задаются списком целиком: при правке ждущие решения заменяются.
+    // Одобренные вместе с отзывом здесь не показываются — они уже в Materials.
+    public List<ReviewNewMaterialViewModel> NewMaterials { get; set; } = [];
+
     #region Только чтение
 
+    // У автора с подтверждённым профилем обзорщика — имя профиля: аккаунт и профиль — одно лицо.
     public string? UserName { get; set; }
+
+    // Профиль обзорщика автора, если он подтверждён: имя автора ведёт на этот профиль.
+    public Guid? UserReviewerId { get; set; }
 
     // Null — у автора нет аватарки (см. UserViewModel.AvatarUpdatedAt).
     public DateTime? UserAvatarUpdatedAt { get; set; }

@@ -98,12 +98,48 @@ namespace ReReviewer.Data.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<string>("TitleEn")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Title")
                         .IsUnique();
 
                     b.ToTable("Badges");
+                });
+
+            modelBuilder.Entity("ReReviewer.Data.Entities.BadgeNomination", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("BadgeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BadgeId");
+
+                    b.HasIndex("ReviewerId", "BadgeId");
+
+                    b.HasIndex("UserId", "ReviewerId", "BadgeId")
+                        .IsUnique();
+
+                    b.ToTable("BadgeNominations");
                 });
 
             modelBuilder.Entity("ReReviewer.Data.Entities.Criterion", b =>
@@ -114,17 +150,16 @@ namespace ReReviewer.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("GenreId")
-                        .HasColumnType("int");
-
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
-                    b.HasKey("Id");
+                    b.Property<string>("TitleEn")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
 
-                    b.HasIndex("GenreId");
+                    b.HasKey("Id");
 
                     b.ToTable("Criteria");
                 });
@@ -228,6 +263,73 @@ namespace ReReviewer.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ReReviewer.Data.Entities.MaterialSuggestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("MaterialId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("PublishedAt")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("ReviewId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(800)
+                        .HasColumnType("nvarchar(800)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameId");
+
+                    b.HasIndex("ReviewId");
+
+                    b.HasIndex("ReviewerId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("MaterialSuggestions");
+                });
+
             modelBuilder.Entity("ReReviewer.Data.Entities.Outlet", b =>
                 {
                     b.Property<Guid>("Id")
@@ -309,7 +411,7 @@ namespace ReReviewer.Data.Migrations
 
                     b.ToTable("ReviewCriterionScores", t =>
                         {
-                            t.HasCheckConstraint("CK_ReviewCriterionScores_Score", "[Score] BETWEEN 1 AND 10");
+                            t.HasCheckConstraint("CK_ReviewCriterionScores_Score", "[Score] BETWEEN 0 AND 100");
                         });
                 });
 
@@ -634,14 +736,31 @@ namespace ReReviewer.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("ReReviewer.Data.Entities.Criterion", b =>
+            modelBuilder.Entity("ReReviewer.Data.Entities.BadgeNomination", b =>
                 {
-                    b.HasOne("ReReviewer.Data.Entities.Genre", "Genre")
-                        .WithMany("Criteria")
-                        .HasForeignKey("GenreId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                    b.HasOne("ReReviewer.Data.Entities.Badge", "Badge")
+                        .WithMany()
+                        .HasForeignKey("BadgeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    b.Navigation("Genre");
+                    b.HasOne("ReReviewer.Data.Entities.Reviewer", "Reviewer")
+                        .WithMany()
+                        .HasForeignKey("ReviewerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ReReviewer.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Badge");
+
+                    b.Navigation("Reviewer");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ReReviewer.Data.Entities.Material", b =>
@@ -668,6 +787,40 @@ namespace ReReviewer.Data.Migrations
                     b.Navigation("Outlet");
 
                     b.Navigation("Reviewer");
+                });
+
+            modelBuilder.Entity("ReReviewer.Data.Entities.MaterialSuggestion", b =>
+                {
+                    b.HasOne("ReReviewer.Data.Entities.Game", "Game")
+                        .WithMany()
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ReReviewer.Data.Entities.Review", "Review")
+                        .WithMany("MaterialSuggestions")
+                        .HasForeignKey("ReviewId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ReReviewer.Data.Entities.Reviewer", "Reviewer")
+                        .WithMany()
+                        .HasForeignKey("ReviewerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ReReviewer.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Game");
+
+                    b.Navigation("Review");
+
+                    b.Navigation("Reviewer");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ReReviewer.Data.Entities.Review", b =>
@@ -825,11 +978,6 @@ namespace ReReviewer.Data.Migrations
                     b.Navigation("Materials");
                 });
 
-            modelBuilder.Entity("ReReviewer.Data.Entities.Genre", b =>
-                {
-                    b.Navigation("Criteria");
-                });
-
             modelBuilder.Entity("ReReviewer.Data.Entities.Outlet", b =>
                 {
                     b.Navigation("Materials");
@@ -840,6 +988,8 @@ namespace ReReviewer.Data.Migrations
             modelBuilder.Entity("ReReviewer.Data.Entities.Review", b =>
                 {
                     b.Navigation("CriterionScores");
+
+                    b.Navigation("MaterialSuggestions");
                 });
 
             modelBuilder.Entity("ReReviewer.Data.Entities.Reviewer", b =>

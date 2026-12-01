@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ReReviewer.Data.Conversions;
 using ReReviewer.Data.Entities;
 
 namespace ReReviewer.Data;
@@ -27,6 +28,8 @@ public class ReReviewerDbContext : DbContext
     public DbSet<ReviewerSuggestion> ReviewerSuggestions => Set<ReviewerSuggestion>();
     public DbSet<ReviewerClaim> ReviewerClaims => Set<ReviewerClaim>();
     public DbSet<UserAvatar> UserAvatars => Set<UserAvatar>();
+    public DbSet<BadgeNomination> BadgeNominations => Set<BadgeNomination>();
+    public DbSet<MaterialSuggestion> MaterialSuggestions => Set<MaterialSuggestion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -48,6 +51,8 @@ public class ReReviewerDbContext : DbContext
         ReviewerSuggestionConfiguration(modelBuilder.Entity<ReviewerSuggestion>());
         ReviewerClaimConfiguration(modelBuilder.Entity<ReviewerClaim>());
         UserAvatarConfiguration(modelBuilder.Entity<UserAvatar>());
+        BadgeNominationConfiguration(modelBuilder.Entity<BadgeNomination>());
+        MaterialSuggestionConfiguration(modelBuilder.Entity<MaterialSuggestion>());
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -55,9 +60,16 @@ public class ReReviewerDbContext : DbContext
 
     }
 
+    // Даты читаются из базы как UTC (см. UtcDateTimeConverter). Тип столбцов не меняется, миграция не нужна.
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
+    }
+
     // Каскадом удаляется только то, что принадлежит удаляемой записи:
     // отзывы пользователя, баллы отзыва и связи many-to-many (в том числе ссылки отзыва на материалы).
-    // Обзорщика, игру, жанр и критерий нельзя удалить, пока на них ссылаются отзывы, материалы
+    // Обзорщика, игру и критерий нельзя удалить, пока на них ссылаются отзывы, материалы
     // или оценки, — чтобы случайно не снести отзывы пользователей.
     #region EntitiesConfigs
 
@@ -173,6 +185,7 @@ public class ReReviewerDbContext : DbContext
 
         builder.Property(e => e.Id).IsRequired();
         builder.Property(e => e.Title).IsRequired().HasMaxLength(250);
+        builder.Property(e => e.TitleEn).HasMaxLength(250);
 
         builder.HasIndex(e => e.Title).IsUnique();
 
@@ -203,12 +216,6 @@ public class ReReviewerDbContext : DbContext
             .HasMany(e => e.Games)
             .WithMany(e => e.Genres)
             .UsingEntity(j => j.ToTable("GameGenres"));
-
-        builder
-            .HasMany(e => e.Criteria)
-            .WithOne(e => e.Genre)
-            .HasForeignKey(e => e.GenreId)
-            .OnDelete(DeleteBehavior.Restrict);
     }
 
     private void GameConfiguration(EntityTypeBuilder<Game> builder)
@@ -278,6 +285,7 @@ public class ReReviewerDbContext : DbContext
 
         builder.Property(e => e.Id).IsRequired();
         builder.Property(e => e.Title).IsRequired().HasMaxLength(250);
+        builder.Property(e => e.TitleEn).HasMaxLength(250);
 
         builder
             .HasMany(e => e.Scores)
@@ -291,7 +299,7 @@ public class ReReviewerDbContext : DbContext
         builder.HasKey(e => new { e.ReviewId, e.CriterionId });
 
         builder.ToTable(t => t.HasCheckConstraint(
-            "CK_ReviewCriterionScores_Score", "[Score] BETWEEN 1 AND 10"));
+            "CK_ReviewCriterionScores_Score", "[Score] BETWEEN 0 AND 100"));
     }
 
     // Заявка удаляется вместе с автором. Жанры заявки — отдельная связь, у жанра обратной навигации нет.
@@ -359,6 +367,79 @@ public class ReReviewerDbContext : DbContext
             .WithOne()
             .HasForeignKey<UserAvatar>(e => e.Id)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    // Номинация удаляется вместе с автором, обзорщиком или знаком. Один пользователь номинирует обзорщика
+    // на знак только раз; очередь модерации группирует номинации по паре «обзорщик + знак».
+    private void BadgeNominationConfiguration(EntityTypeBuilder<BadgeNomination> builder)
+    {
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Id).IsRequired();
+        builder.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+        builder.HasIndex(e => new { e.UserId, e.ReviewerId, e.BadgeId }).IsUnique();
+        builder.HasIndex(e => new { e.ReviewerId, e.BadgeId });
+
+        builder
+            .HasOne(e => e.User)
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(e => e.Reviewer)
+            .WithMany()
+            .HasForeignKey(e => e.ReviewerId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(e => e.Badge)
+            .WithMany()
+            .HasForeignKey(e => e.BadgeId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    // Заявка удаляется вместе с автором, обзорщиком или игрой. Поля — как у материала (Materials).
+    private void MaterialSuggestionConfiguration(EntityTypeBuilder<MaterialSuggestion> builder)
+    {
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Id).IsRequired();
+        builder.Property(e => e.Title).IsRequired().HasMaxLength(250);
+        builder.Property(e => e.Url).IsRequired().HasMaxLength(800);
+        builder.Property(e => e.Format).IsRequired().HasConversion<string>().HasMaxLength(20);
+        builder.Property(e => e.Status).IsRequired().HasConversion<string>().HasMaxLength(20);
+        builder.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+        builder.HasIndex(e => new { e.Status, e.CreatedAt });
+
+        builder
+            .HasOne(e => e.User)
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(e => e.Reviewer)
+            .WithMany()
+            .HasForeignKey(e => e.ReviewerId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(e => e.Game)
+            .WithMany()
+            .HasForeignKey(e => e.GameId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Без каскада в базе: SQL Server не даст второй путь Users → Reviews → MaterialSuggestions рядом с прямым
+        // Users → MaterialSuggestions. Заявки автора и так удаляются вместе с ним, а при удалении самого отзыва
+        // ReviewService удаляет его заявки сам.
+        builder
+            .HasOne(e => e.Review)
+            .WithMany(e => e.MaterialSuggestions)
+            .HasForeignKey(e => e.ReviewId)
+            .OnDelete(DeleteBehavior.NoAction);
     }
     #endregion
 }

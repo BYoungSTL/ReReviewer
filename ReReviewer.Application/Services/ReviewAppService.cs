@@ -65,6 +65,17 @@ public class ReviewAppService(IReviewService reviewService) : IReviewAppService
         return ToPage(reviews, page, pageSize, totalCount);
     }
 
+    // Публичная страница пользователя: только опубликованные отзывы, новые сверху.
+    public async Task<PagedViewModel<ReviewViewModel>> GetPublishedUserReviewsAsync(Guid userId, int page = 1, int pageSize = 20)
+    {
+        (page, pageSize) = NormalizePage(page, pageSize);
+
+        var reviews = await reviewService.GetPublishedByUserAsync(userId, (page - 1) * pageSize, pageSize);
+        var totalCount = await reviewService.CountPublishedByUserAsync(userId);
+
+        return ToPage(reviews, page, pageSize, totalCount);
+    }
+
     public async Task<ReviewerRatingViewModel> GetReviewerRatingAsync(Guid reviewerId)
     {
         var rating = await reviewService.GetReviewerRatingAsync(reviewerId);
@@ -79,6 +90,7 @@ public class ReviewAppService(IReviewService reviewService) : IReviewAppService
                 {
                     CriterionId = c.CriterionId,
                     Title = c.Title,
+                    TitleEn = c.TitleEn,
                     AverageScore = c.AverageScore,
                     ScoreCount = c.ScoreCount
                 })
@@ -135,10 +147,26 @@ public class ReviewAppService(IReviewService reviewService) : IReviewAppService
                 {
                     CriterionId = s.CriterionId,
                     Score = s.Score,
-                    CriterionTitle = s.Criterion.Title
+                    CriterionTitle = s.Criterion.Title,
+                    CriterionTitleEn = s.Criterion.TitleEn
                 })
                 .ToList(),
-            UserName = review.User.Name,
+            NewMaterials = review.MaterialSuggestions
+                .Where(s => s.Status != RequestStatus.Approved)
+                .OrderBy(s => s.Title)
+                .Select(s => new ReviewNewMaterialViewModel
+                {
+                    GameId = s.GameId,
+                    Title = s.Title,
+                    Url = s.Url,
+                    Format = s.Format.ToString(),
+                    PublishedAt = s.PublishedAt,
+                    GameTitle = s.Game.Title,
+                    Status = s.Status.ToString()
+                })
+                .ToList(),
+            UserName = review.User.Reviewer?.FullName ?? review.User.Name,
+            UserReviewerId = review.User.Reviewer?.Id,
             UserAvatarUpdatedAt = review.User.AvatarUpdatedAt,
             ReviewerName = review.Reviewer.FullName,
             Status = review.Status.ToString(),
@@ -156,8 +184,18 @@ public class ReviewAppService(IReviewService reviewService) : IReviewAppService
             review.Text,
             review.Score,
             review.Materials.Select(m => m.Id).ToList(),
-            review.CriterionScores.ToDictionary(s => s.CriterionId, s => s.Score));
+            review.CriterionScores.ToDictionary(s => s.CriterionId, s => s.Score),
+            review.NewMaterials.Select(ToNewMaterialInput).ToList());
     }
+
+    // Игру, свободную ссылку и их количество проверяет ReviewService: ему нужна база.
+    private static NewMaterialInput ToNewMaterialInput(ReviewNewMaterialViewModel material) =>
+        new(
+            material.GameId,
+            InputValidation.MaterialTitle(material.Title),
+            InputValidation.MaterialUrl(material.Url),
+            InputValidation.ParseMaterialFormat(material.Format),
+            material.PublishedAt);
 
     private static (int Page, int PageSize) NormalizePage(int page, int pageSize) =>
         (Math.Max(page, 1), Math.Clamp(pageSize, 1, MaxPageSize));
