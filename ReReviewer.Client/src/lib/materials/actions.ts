@@ -2,8 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { userApi } from "@/lib/api/client";
-import { API_UNAVAILABLE, problemMessage } from "@/lib/api/errors";
-import { MATERIAL_ERRORS } from "./constants";
+import { problemMessage } from "@/lib/api/errors";
+import { actionDictionary } from "@/lib/i18n/action-locale";
 
 // Заявка на новый материал обзорщика. Материал появится на странице обзорщика только после одобрения модератором,
 // поэтому публичный кэш здесь не сбрасывается. После успеха форма очищается: можно предложить ещё один материал.
@@ -37,10 +37,12 @@ export async function suggestMaterial(
     publishedAt: text(form, "publishedAt"),
   };
   const failure = (error: string) => ({ error, values });
+  const dictionary = await actionDictionary();
+  const t = dictionary.suggestMaterial;
 
-  if (!values.title) return failure(MATERIAL_ERRORS["Material title must not be empty."]);
-  if (!values.url) return failure(MATERIAL_ERRORS["Material link must not be empty."]);
-  if (!values.gameId) return failure(MATERIAL_ERRORS["Game not found."]);
+  if (!values.title) return failure(t.titleMissing);
+  if (!values.url) return failure(t.linkMissing);
+  if (!values.gameId) return failure(t.gameMissing);
 
   let result: { error?: unknown; response: Response };
   try {
@@ -66,18 +68,18 @@ export async function suggestMaterial(
       },
     });
   } catch {
-    return failure(API_UNAVAILABLE);
+    return failure(dictionary.common.apiUnavailable);
   }
 
   // Токен истёк, пока пользователь заполнял форму.
   if (result.response.status === 401) redirect(`/login?returnTo=${encodeURIComponent(`/reviewers/${reviewerId}/materials/new`)}`);
   if (!result.response.ok) {
-    const message = problemMessage(result.error, "Не удалось отправить материал.");
+    const message = problemMessage(result.error, t.sendFailed);
 
-    return failure(MATERIAL_ERRORS[message] ?? message);
+    return failure(t.known[message] ?? message);
   }
 
-  return { success: `Материал «${values.title}» отправлен на проверку. Он появится у обзорщика после одобрения модератором.` };
+  return { success: t.sent(values.title) };
 }
 
 const text = (form: FormData, name: string) =>

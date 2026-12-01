@@ -196,8 +196,8 @@ public class ReviewService(ReReviewerDbContext context) : BaseService<Review, Gu
             .ToDictionaryAsync(g => g.CriterionId, cancellationToken);
         var criteria = (await Context.Criteria.OrderBy(c => c.Title).ToListAsync(cancellationToken))
             .Select(c => scored.TryGetValue(c.Id, out var s)
-                ? new CriterionRating(c.Id, c.Title, s.Average, s.Count)
-                : new CriterionRating(c.Id, c.Title, null, 0))
+                ? new CriterionRating(c.Id, c.Title, c.TitleEn, s.Average, s.Count)
+                : new CriterionRating(c.Id, c.Title, c.TitleEn, null, 0))
             .ToList();
 
         var countsByScore = await published

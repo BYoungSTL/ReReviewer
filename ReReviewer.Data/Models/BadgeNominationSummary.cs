@@ -6,6 +6,7 @@ public record BadgeNominationSummary(
     string ReviewerName,
     int BadgeId,
     string BadgeTitle,
+    string? BadgeTitleEn,
     int NominationCount,
     DateTime FirstNominatedAt,
     DateTime LastNominatedAt);

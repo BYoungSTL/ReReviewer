@@ -14,7 +14,7 @@ public class NominationsApiTests(ApiFixture api)
     public async Task Nominations_AreCountedForModerators_AndApprovalAwardsBadge()
     {
         var reviewerId = await ReviewerAsync();
-        var badgeId = int.Parse(await CreateAsync("api/badges", new { title = TestData.Unique("Badge") }));
+        var badgeId = int.Parse(await CreateAsync("api/badges", new { title = TestData.Unique("Badge"), titleEn = " English badge " }));
         var first = await ReaderAsync();
         var second = await ReaderAsync();
 
@@ -27,12 +27,16 @@ public class NominationsApiTests(ApiFixture api)
         var row = queue.GetProperty("items").EnumerateArray()
             .Single(r => r.GetProperty("reviewerId").GetString() == reviewerId && r.GetProperty("badgeId").GetInt32() == badgeId);
         row.GetProperty("nominationCount").GetInt32().ShouldBe(2);
+        row.GetProperty("badgeTitleEn").GetString().ShouldBe("English badge");
         row.GetProperty("firstNominatedAt").GetString().ShouldEndWith("Z");
 
         (await moderator.PostAsync($"api/nominations/{reviewerId}/{badgeId}/approve", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var reviewer = await moderator.GetFromJsonAsync<JsonElement>($"api/reviewers/{reviewerId}");
-        reviewer.GetProperty("badges").EnumerateArray().Select(b => b.GetProperty("badgeId").GetInt32()).ShouldContain(badgeId);
+        var awarded = reviewer.GetProperty("badges").EnumerateArray().Single(b => b.GetProperty("badgeId").GetInt32() == badgeId);
+        awarded.GetProperty("badgeTitleEn").GetString().ShouldBe("English badge");
+        var catalog = await moderator.GetFromJsonAsync<JsonElement>("api/badges");
+        catalog.EnumerateArray().Single(b => b.GetProperty("id").GetInt32() == badgeId).GetProperty("titleEn").GetString().ShouldBe("English badge");
         using var again = await (await ReaderAsync()).PostAsJsonAsync("api/nominations", new { reviewerId, badgeId });
         again.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString().ShouldBe("This reviewer already has this badge.");

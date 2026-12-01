@@ -62,13 +62,14 @@ public class BadgeNominationService(ReReviewerDbContext context)
     public async Task<IReadOnlyList<BadgeNominationSummary>> GetQueueAsync(int skip = 0, int take = 20, CancellationToken cancellationToken = default)
     {
         var rows = await Set
-            .GroupBy(n => new { n.ReviewerId, n.Reviewer.FullName, n.BadgeId, n.Badge.Title })
+            .GroupBy(n => new { n.ReviewerId, n.Reviewer.FullName, n.BadgeId, n.Badge.Title, n.Badge.TitleEn })
             .Select(g => new
             {
                 g.Key.ReviewerId,
                 g.Key.FullName,
                 g.Key.BadgeId,
                 g.Key.Title,
+                g.Key.TitleEn,
                 Count = g.Count(),
                 First = g.Min(n => n.CreatedAt),
                 Last = g.Max(n => n.CreatedAt)
@@ -80,7 +81,7 @@ public class BadgeNominationService(ReReviewerDbContext context)
 
         // Даты в базе — UTC; после агрегата Min/Max помечаем это явно, как делает UtcDateTimeConverter для столбцов.
         return rows
-            .Select(r => new BadgeNominationSummary(r.ReviewerId, r.FullName, r.BadgeId, r.Title, r.Count,
+            .Select(r => new BadgeNominationSummary(r.ReviewerId, r.FullName, r.BadgeId, r.Title, r.TitleEn, r.Count,
                 DateTime.SpecifyKind(r.First, DateTimeKind.Utc), DateTime.SpecifyKind(r.Last, DateTimeKind.Utc)))
             .ToList();
     }

@@ -36,6 +36,7 @@ public class BadgeNominationAppService(IBadgeNominationService nominationService
                     ReviewerName = r.ReviewerName,
                     BadgeId = r.BadgeId,
                     BadgeTitle = r.BadgeTitle,
+                    BadgeTitleEn = r.BadgeTitleEn,
                     NominationCount = r.NominationCount,
                     FirstNominatedAt = r.FirstNominatedAt,
                     LastNominatedAt = r.LastNominatedAt

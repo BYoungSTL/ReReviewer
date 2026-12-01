@@ -90,6 +90,7 @@ public class ReviewAppService(IReviewService reviewService) : IReviewAppService
                 {
                     CriterionId = c.CriterionId,
                     Title = c.Title,
+                    TitleEn = c.TitleEn,
                     AverageScore = c.AverageScore,
                     ScoreCount = c.ScoreCount
                 })
@@ -146,7 +147,8 @@ public class ReviewAppService(IReviewService reviewService) : IReviewAppService
                 {
                     CriterionId = s.CriterionId,
                     Score = s.Score,
-                    CriterionTitle = s.Criterion.Title
+                    CriterionTitle = s.Criterion.Title,
+                    CriterionTitleEn = s.Criterion.TitleEn
                 })
                 .ToList(),
             NewMaterials = review.MaterialSuggestions

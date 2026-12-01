@@ -185,6 +185,7 @@ public class ReReviewerDbContext : DbContext
 
         builder.Property(e => e.Id).IsRequired();
         builder.Property(e => e.Title).IsRequired().HasMaxLength(250);
+        builder.Property(e => e.TitleEn).HasMaxLength(250);
 
         builder.HasIndex(e => e.Title).IsUnique();
 
@@ -284,6 +285,7 @@ public class ReReviewerDbContext : DbContext
 
         builder.Property(e => e.Id).IsRequired();
         builder.Property(e => e.Title).IsRequired().HasMaxLength(250);
+        builder.Property(e => e.TitleEn).HasMaxLength(250);
 
         builder
             .HasMany(e => e.Scores)

@@ -14,6 +14,7 @@ public class BadgeNominationSummaryViewModel
     public string ReviewerName { get; set; } = string.Empty;
     public int BadgeId { get; set; }
     public string BadgeTitle { get; set; } = string.Empty;
+    public string? BadgeTitleEn { get; set; }
     public int NominationCount { get; set; }
     public DateTime FirstNominatedAt { get; set; }
     public DateTime LastNominatedAt { get; set; }

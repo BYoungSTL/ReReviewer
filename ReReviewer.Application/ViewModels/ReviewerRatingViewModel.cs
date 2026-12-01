@@ -22,6 +22,7 @@ public class CriterionRatingViewModel
 {
     public int CriterionId { get; set; }
     public string Title { get; set; } = string.Empty;
+    public string? TitleEn { get; set; }
 
     // Средний процент (0–100) по опубликованным отзывам; null — оценок по критерию ещё нет.
     public double? AverageScore { get; set; }

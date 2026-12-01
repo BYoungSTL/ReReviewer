@@ -1,4 +1,6 @@
 import type { ReviewerViewModel } from "@/lib/api/schema";
+import type { Locale } from "@/lib/i18n/config";
+import { getDictionary } from "@/lib/i18n/dictionaries";
 
 type Outlet = ReviewerViewModel["outlets"][number];
 
@@ -10,27 +12,31 @@ export const pastOutlets = (reviewer: ReviewerViewModel) =>
   reviewer.outlets.filter((outlet) => outlet.endedAt !== null);
 
 // Подпись под именем в карточке: где работает сейчас.
-export const outletLine = (reviewer: ReviewerViewModel) =>
-  currentOutlets(reviewer).map((outlet) => outlet.outletName).join(", ") || "Независимый автор";
+export const outletLine = (reviewer: ReviewerViewModel, locale: Locale) =>
+  currentOutlets(reviewer).map((outlet) => outlet.outletName).join(", ") || getDictionary(locale).common.independent;
+
+// Русские названия сервисов по-английски пишутся иначе.
+const LOCAL_LINK_LABELS: Record<Locale, Record<string, string>> = {
+  ru: { "vk.com": "ВКонтакте", "dzen.ru": "Дзен" },
+  en: { "vk.com": "VK", "dzen.ru": "Dzen" },
+};
 
 const LINK_LABELS: Record<string, string> = {
   "youtube.com": "YouTube",
   "youtu.be": "YouTube",
   "t.me": "Telegram",
   "twitch.tv": "Twitch",
-  "vk.com": "ВКонтакте",
   "x.com": "X",
   "twitter.com": "X",
   "boosty.to": "Boosty",
-  "dzen.ru": "Дзен",
 };
 
 // Подпись ссылки обзорщика: название известного сервиса или домен без www.
-export function linkLabel(url: string) {
+export function linkLabel(url: string, locale: Locale) {
   try {
     const host = new URL(url).hostname.replace(/^www\./, "");
 
-    return LINK_LABELS[host] ?? host;
+    return LOCAL_LINK_LABELS[locale][host] ?? LINK_LABELS[host] ?? host;
   } catch {
     return url;
   }

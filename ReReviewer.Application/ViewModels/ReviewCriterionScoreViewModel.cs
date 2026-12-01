@@ -10,6 +10,7 @@ public class ReviewCriterionScoreViewModel
     #region Только чтение
 
     public string? CriterionTitle { get; set; }
+    public string? CriterionTitleEn { get; set; }
 
     #endregion
 }

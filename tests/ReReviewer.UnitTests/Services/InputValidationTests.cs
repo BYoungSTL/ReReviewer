@@ -25,6 +25,17 @@ public class InputValidationTests
     public void OptionalText_TrimsOrReturnsNull(string? value, string? expected) =>
         InputValidation.OptionalText(value).ShouldBe(expected);
 
+    [Theory]
+    [InlineData(" abc ", "abc")]
+    [InlineData("  ", null)]
+    public void OptionalText_WithMaxLength_TrimsOrReturnsNull(string? value, string? expected) =>
+        InputValidation.OptionalText(value, 3, "Title").ShouldBe(expected);
+
+    [Fact]
+    public void OptionalText_TooLong_Throws() =>
+        Should.Throw<ValidationException>(() => InputValidation.OptionalText("abcd", 3, "Title"))
+            .Message.ShouldBe("Title must be at most 3 characters long.");
+
     [Fact]
     public void RequiredIds_ReturnsIdsInOrder()
     {

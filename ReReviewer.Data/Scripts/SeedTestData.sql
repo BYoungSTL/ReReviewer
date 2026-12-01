@@ -61,9 +61,12 @@ DECLARE @gStrategy INT = (SELECT Id FROM Genres WHERE Title = N'Strategy');
 DECLARE @gIndie    INT = (SELECT Id FROM Genres WHERE Title = N'Indie');
 DECLARE @gHorror   INT = (SELECT Id FROM Genres WHERE Title = N'Horror');
 
-INSERT INTO Badges (Title)
-SELECT v.Title
-FROM (VALUES (N'Объективный'), (N'Глубокий разбор'), (N'Без спойлеров'), (N'Ветеран индустрии')) AS v(Title)
+INSERT INTO Badges (Title, TitleEn)
+SELECT v.Title, v.TitleEn
+FROM (VALUES (N'Объективный',       N'Unbiased'),
+             (N'Глубокий разбор',   N'In-depth analysis'),
+             (N'Без спойлеров',     N'Spoiler-free'),
+             (N'Ветеран индустрии', N'Industry veteran')) AS v(Title, TitleEn)
 WHERE NOT EXISTS (SELECT 1 FROM Badges b WHERE b.Title = v.Title);
 
 DECLARE @bObjective  INT = (SELECT Id FROM Badges WHERE Title = N'Объективный');
@@ -72,9 +75,12 @@ DECLARE @bNoSpoilers INT = (SELECT Id FROM Badges WHERE Title = N'Без спо�
 DECLARE @bVeteran    INT = (SELECT Id FROM Badges WHERE Title = N'Ветеран индустрии');
 
 -- Четыре критерия оценки. Все обязательны в каждом отзыве.
-INSERT INTO Criteria (Title)
-SELECT v.Title
-FROM (VALUES (N'Объективность'), (N'Глубина анализа'), (N'Подача'), (N'Знание игры')) AS v(Title)
+INSERT INTO Criteria (Title, TitleEn)
+SELECT v.Title, v.TitleEn
+FROM (VALUES (N'Объективность',   N'Objectivity'),
+             (N'Глубина анализа', N'Depth of analysis'),
+             (N'Подача',          N'Presentation'),
+             (N'Знание игры',     N'Game knowledge')) AS v(Title, TitleEn)
 WHERE NOT EXISTS (SELECT 1 FROM Criteria c WHERE c.Title = v.Title);
 
 DECLARE @cObjectivity INT = (SELECT TOP 1 Id FROM Criteria WHERE Title = N'Объективность' ORDER BY Id);

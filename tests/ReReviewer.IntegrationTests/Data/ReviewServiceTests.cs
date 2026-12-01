@@ -413,7 +413,9 @@ public class ReviewServiceTests(DatabaseFixture database)
 
         rating.ReviewCount.ShouldBe(1);
         rating.AverageScore.ShouldBe(6);
-        rating.Criteria.Single(c => c.CriterionId == s.Criterion1).AverageScore.ShouldBe(80);
+        var criterion = rating.Criteria.Single(c => c.CriterionId == s.Criterion1);
+        criterion.AverageScore.ShouldBe(80);
+        criterion.TitleEn.ShouldBe("English criterion");
         rating.Scores.Select(s => (int)s.Score).ShouldBe(Enumerable.Range(1, 10));
         rating.Scores.Where(s => s.Count > 0).ShouldBe([new ScoreCount(6, 1)]);
     }

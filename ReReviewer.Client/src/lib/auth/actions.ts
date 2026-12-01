@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { publicApi } from "@/lib/api/client";
-import { API_UNAVAILABLE, problemMessage } from "@/lib/api/errors";
+import { problemMessage } from "@/lib/api/errors";
+import { actionDictionary } from "@/lib/i18n/action-locale";
 import { clearToken, saveToken } from "./session";
 
 // Вход и регистрация — только здесь, на сервере: ответ API с токеном не должен попасть в браузер.
@@ -26,12 +27,17 @@ export async function register(_state: AuthFormState, form: FormData): Promise<A
   const name = field(form, "name");
   const email = field(form, "email");
   const password = field(form, "password");
+  const t = await actionDictionary();
 
   try {
     const { error } = await publicApi.POST("/api/auth/register", { body: { name, email, password } });
-    if (error) return { error: problemMessage(error, "Не удалось зарегистрироваться."), values: { name, email } };
+    if (error) {
+      const message = problemMessage(error, t.authMessages.registerFailed);
+
+      return { error: t.authMessages.known[message] ?? message, values: { name, email } };
+    }
   } catch {
-    return { error: API_UNAVAILABLE, values: { name, email } };
+    return { error: t.common.apiUnavailable, values: { name, email } };
   }
 
   // Регистрация токен не выдаёт, поэтому сразу входим.
@@ -47,16 +53,18 @@ export async function logout() {
 }
 
 async function signIn(email: string, password: string): Promise<string | undefined> {
+  const t = await actionDictionary();
+
   try {
     const { data, error, response } = await publicApi.POST("/api/auth/login", { body: { email, password } });
-    if (response.status === 401) return "Неверная почта или пароль.";
+    if (response.status === 401) return t.authMessages.wrongCredentials;
     // API сообщает о блокировке только при верном пароле.
-    if (response.status === 403) return "Аккаунт заблокирован. Обратитесь к администрации сайта.";
-    if (!data) return problemMessage(error, "Не удалось войти.");
+    if (response.status === 403) return t.authMessages.blocked;
+    if (!data) return problemMessage(error, t.authMessages.loginFailed);
 
     await saveToken(data.token, data.expiresAt);
   } catch {
-    return API_UNAVAILABLE;
+    return t.common.apiUnavailable;
   }
 }
 
