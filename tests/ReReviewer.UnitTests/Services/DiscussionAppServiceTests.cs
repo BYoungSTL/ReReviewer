@@ -123,7 +123,25 @@ public class DiscussionAppServiceTests
         var result = await new ReviewCommentAppService(_comments).GetCommentsAsync(ReviewId, null, false, page, pageSize);
 
         (result.Page, result.PageSize, result.TotalCount).ShouldBe((expectedPage, expectedSize, 42));
-        await _comments.Received(1).GetThreadsAsync(ReviewId, null, skip, take, Arg.Any<CancellationToken>());
+        await _comments.Received(1).GetThreadsAsync(ReviewId, null, skip, take, ContentSort.Newest, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetCommentsAsync_PassesSort()
+    {
+        _comments.GetThreadsAsync(default, default).ReturnsForAnyArgs((IReadOnlyList<CommentThread>)[]);
+
+        await new ReviewCommentAppService(_comments).GetCommentsAsync(ReviewId, UserId, false, sort: "LIKES");
+
+        await _comments.Received(1).GetThreadsAsync(ReviewId, UserId, 0, 20, ContentSort.Likes, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetCommentsAsync_UnknownSort_Throws_WithoutQuery()
+    {
+        await Should.ThrowAsync<ValidationException>(() => new ReviewCommentAppService(_comments).GetCommentsAsync(ReviewId, null, false, sort: "top"));
+
+        await _comments.DidNotReceiveWithAnyArgs().GetThreadsAsync(default, default);
     }
 
     #endregion

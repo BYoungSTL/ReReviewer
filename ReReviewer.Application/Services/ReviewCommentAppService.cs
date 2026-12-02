@@ -28,12 +28,13 @@ public class ReviewCommentAppService(IReviewCommentService commentService) : IRe
         await commentService.RemoveAsync(commentId, userId, isStaff);
 
     public async Task<PagedViewModel<ReviewCommentViewModel>> GetCommentsAsync(
-        Guid reviewId, Guid? viewerId, bool isStaff, int page = 1, int pageSize = 20)
+        Guid reviewId, Guid? viewerId, bool isStaff, int page = 1, int pageSize = 20, string? sort = null)
     {
+        var order = InputValidation.ParseSort(sort);
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
-        var threads = await commentService.GetThreadsAsync(reviewId, viewerId, (page - 1) * pageSize, pageSize);
+        var threads = await commentService.GetThreadsAsync(reviewId, viewerId, (page - 1) * pageSize, pageSize, order);
         var totalCount = await commentService.CountThreadsAsync(reviewId);
 
         return new()

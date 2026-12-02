@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { DEFAULT_SORT, type Sort } from "@/lib/sort";
 import { failed, publicApi } from "./client";
 
 // Публичные данные, одинаковые для всех посетителей. Хранятся в кэше Next.js несколько минут (профиль "minutes"),
@@ -138,27 +139,43 @@ export async function getPublicUser(id: string) {
   return data ?? failed(response);
 }
 
-// Опубликованные отзывы пользователя, новые сверху.
-export async function getUserReviews(id: string, page = 1) {
+// Первая страница опубликованных отзывов пользователя или обзорщика, остальные браузер загружает сам (ReviewsList).
+// По лайкам — без кэша: голоса его не сбрасывают (они меняются часто), и порядок отставал бы от счётчиков под отзывами.
+export async function getUserReviews(id: string, sort: Sort = DEFAULT_SORT) {
+  return sort === "likes" ? fetchUserReviews(id, sort) : cachedUserReviews(id, sort);
+}
+
+export async function getReviewerReviews(id: string, sort: Sort = DEFAULT_SORT) {
+  return sort === "likes" ? fetchReviewerReviews(id, sort) : cachedReviewerReviews(id, sort);
+}
+
+async function cachedUserReviews(id: string, sort: Sort) {
   "use cache";
   cacheLife("minutes");
   cacheTag(userTag(id), REVIEWS_TAG);
 
+  return fetchUserReviews(id, sort);
+}
+
+async function cachedReviewerReviews(id: string, sort: Sort) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(reviewerTag(id), REVIEWS_TAG);
+
+  return fetchReviewerReviews(id, sort);
+}
+
+async function fetchUserReviews(id: string, sort: Sort) {
   const { data, response } = await publicApi.GET("/api/users/{id}/reviews", {
-    params: { path: { id }, query: { page, pageSize: REVIEWS_PAGE_SIZE } },
+    params: { path: { id }, query: { page: 1, pageSize: REVIEWS_PAGE_SIZE, sort } },
   });
 
   return data ?? failed(response);
 }
 
-// Опубликованные отзывы, новые сверху.
-export async function getReviewerReviews(id: string, page = 1) {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(reviewerTag(id), REVIEWS_TAG);
-
+async function fetchReviewerReviews(id: string, sort: Sort) {
   const { data, response } = await publicApi.GET("/api/reviewers/{id}/reviews", {
-    params: { path: { id }, query: { page, pageSize: REVIEWS_PAGE_SIZE } },
+    params: { path: { id }, query: { page: 1, pageSize: REVIEWS_PAGE_SIZE, sort } },
   });
 
   return data ?? failed(response);

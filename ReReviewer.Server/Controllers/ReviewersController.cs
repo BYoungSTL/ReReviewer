@@ -79,11 +79,11 @@ public class ReviewersController(
 
     #region Reviews
 
-    // Только опубликованные отзывы, новые сверху.
+    // Только опубликованные отзывы. sort: newest (по умолчанию), oldest или likes — больше лайков сверху.
     [AllowAnonymous]
     [HttpGet("{id:guid}/reviews")]
-    public async Task<ActionResult<PagedViewModel<ReviewViewModel>>> GetReviews(Guid id, int page = 1, int pageSize = 20) =>
-        await reviewAppService.GetReviewerReviewsAsync(id, page, pageSize);
+    public async Task<ActionResult<PagedViewModel<ReviewViewModel>>> GetReviews(Guid id, int page = 1, int pageSize = 20, string? sort = null) =>
+        await reviewAppService.GetReviewerReviewsAsync(id, page, pageSize, sort);
 
     [AllowAnonymous]
     [HttpGet("{id:guid}/rating")]

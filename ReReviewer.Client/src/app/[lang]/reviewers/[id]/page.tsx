@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { Avatar } from "@/components/avatar";
 import { ReportButton } from "@/components/report-button";
 import { ReviewsList } from "@/components/reviews-list";
+import { SortLinks } from "@/components/sort-menu";
 import { buttonVariants } from "@/components/ui/button";
 import { userApi } from "@/lib/api/client";
 import { getBadges, getReviewer, getReviewerMaterials, getReviewerRating, getReviewerReviews, getUserReviews, isGuid } from "@/lib/api/public";
@@ -21,6 +22,7 @@ import { localTitle } from "@/lib/i18n/local-title";
 import { pageLocale } from "@/lib/i18n/server";
 import { currentOutlets, linkLabel, outletPeriod, pastOutlets } from "@/lib/reviewers";
 import { SCORE_BG, SCORE_TEXT, scoreTone } from "@/lib/score";
+import { parseSort, sortHrefs, type Sort } from "@/lib/sort";
 import { BadgeNominations } from "./badge-nominations";
 
 const FORMAT_ICONS: Record<string, LucideIcon> = {
@@ -76,13 +78,15 @@ export default async function ReviewerPage({ params, searchParams }: PageProps<"
 
 async function ReviewerProfile({ locale, params, searchParams }: { locale: Locale } & Pick<PageProps<"/[lang]/reviewers/[id]">, "params" | "searchParams">) {
   const t = getDictionary(locale).reviewer;
-  const [{ id }, { tab }] = await Promise.all([params, searchParams]);
+  const [{ id }, { tab, sort: sortParam }] = await Promise.all([params, searchParams]);
   if (!isGuid(id)) notFound();
+  // Порядок отзывов — в адресе (?sort=), см. SortLinks. Он общий для обеих вкладок.
+  const sort = parseSort(sortParam);
 
   const [reviewer, rating, reviews, materials, user] = await Promise.all([
     getReviewer(id),
     getReviewerRating(id),
-    getReviewerReviews(id),
+    getReviewerReviews(id, sort),
     getReviewerMaterials(id),
     getCurrentUser(),
   ]);
@@ -92,7 +96,7 @@ async function ReviewerProfile({ locale, params, searchParams }: { locale: Local
   const isOwner = user !== null && reviewer.userId === user.id;
   // Профиль, подтверждённый модератором, и аккаунт обзорщика — один профиль: здесь же отзывы, которые он сам
   // написал о других обзорщиках. Первые страницы обеих вкладок загружаются сразу, чтобы показать их счётчики.
-  const written = reviewer.userId ? await getUserReviews(reviewer.userId) : null;
+  const written = reviewer.userId ? await getUserReviews(reviewer.userId, sort) : null;
   // Номинировать можно на знаки, которых у обзорщика ещё нет. Свои номинации — только вошедшему и не владельцу:
   // свой профиль номинировать нельзя, и для владельца блока нет.
   const awardedIds = reviewer.badges.map((badge) => badge.badgeId);
@@ -146,16 +150,20 @@ async function ReviewerProfile({ locale, params, searchParams }: { locale: Local
                 written={written}
                 writtenBy={reviewer.userId}
                 showWritten={tab === WRITTEN_TAB}
+                sort={sort}
                 reactions={reactions}
                 viewerId={user?.id ?? null}
                 locale={locale}
               />
             ) : (
               <>
-                <h2 className="font-display text-xl font-bold">
-                  {t.reviews} <span className="font-medium text-muted-foreground">{reviews.totalCount}</span>
-                </h2>
-                <ReviewsList source={{ kind: "reviewer", id }} firstPage={reviews} firstReactions={reactions} viewerId={user?.id ?? null} />
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                  <h2 className="font-display text-xl font-bold">
+                    {t.reviews} <span className="font-medium text-muted-foreground">{reviews.totalCount}</span>
+                  </h2>
+                  <SortLinks value={sort} hrefs={sortHrefs(`/reviewers/${id}`)} className="-mr-2.5" />
+                </div>
+                <ReviewsList source={{ kind: "reviewer", id }} firstPage={reviews} firstReactions={reactions} sort={sort} viewerId={user?.id ?? null} />
               </>
             )}
           </section>
@@ -167,25 +175,31 @@ async function ReviewerProfile({ locale, params, searchParams }: { locale: Local
 
 // Две вкладки подтверждённого профиля: отзывы читателей об этом обзорщике и отзывы, которые он сам оставил
 // о других обзорщиках со своего аккаунта. Вкладки — ссылки: вкладка «От обзорщика» открывается по ?tab=written.
-function ReviewTabs({ id, about, written, writtenBy, showWritten, reactions, viewerId, locale }: {
+// Выбранный порядок при переходе на другую вкладку сохраняется.
+function ReviewTabs({ id, about, written, writtenBy, showWritten, sort, reactions, viewerId, locale }: {
   id: string;
   about: PagedViewModelOfReviewViewModel;
   written: PagedViewModelOfReviewViewModel;
   writtenBy: string;
   showWritten: boolean;
+  sort: Sort;
   reactions: ReviewReactionsViewModel[];
   viewerId: string | null;
   locale: Locale;
 }) {
   const t = getDictionary(locale).reviewer;
+  const aboutHrefs = sortHrefs(`/reviewers/${id}`);
+  const writtenHrefs = sortHrefs(`/reviewers/${id}`, { tab: WRITTEN_TAB });
   const tabs = [
-    { label: t.tabAbout, count: about.totalCount, href: `/reviewers/${id}`, active: !showWritten },
-    { label: t.tabWritten, count: written.totalCount, href: `/reviewers/${id}?tab=${WRITTEN_TAB}`, active: showWritten },
+    { label: t.tabAbout, count: about.totalCount, href: aboutHrefs[sort], active: !showWritten },
+    { label: t.tabWritten, count: written.totalCount, href: writtenHrefs[sort], active: showWritten },
   ];
-
   return (
     <>
-      <h2 className="font-display text-xl font-bold">{t.reviews}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 className="font-display text-xl font-bold">{t.reviews}</h2>
+        <SortLinks value={sort} hrefs={showWritten ? writtenHrefs : aboutHrefs} className="-mr-2.5" />
+      </div>
       <nav aria-label={t.reviews} className="flex flex-wrap gap-1 border-b pb-2">
         {tabs.map((tab) => (
           <Link
@@ -203,8 +217,8 @@ function ReviewTabs({ id, about, written, writtenBy, showWritten, reactions, vie
       </nav>
       {/* key — чтобы при смене вкладки список начинался заново, а не с подгруженных страниц другой вкладки. */}
       {showWritten
-        ? <ReviewsList key="written" source={{ kind: "user", id: writtenBy }} firstPage={written} firstReactions={reactions} viewerId={viewerId} />
-        : <ReviewsList key="about" source={{ kind: "reviewer", id }} firstPage={about} firstReactions={reactions} viewerId={viewerId} />}
+        ? <ReviewsList key="written" source={{ kind: "user", id: writtenBy }} firstPage={written} firstReactions={reactions} sort={sort} viewerId={viewerId} />
+        : <ReviewsList key="about" source={{ kind: "reviewer", id }} firstPage={about} firstReactions={reactions} sort={sort} viewerId={viewerId} />}
     </>
   );
 }

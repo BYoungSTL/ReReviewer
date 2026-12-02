@@ -110,7 +110,7 @@ public class ReviewAppServiceTests
     public async Task GetReviewerReviewsAsync_NormalizesPaging(
         int page, int pageSize, int expectedSkip, int expectedTake, int expectedPage, int expectedPageSize)
     {
-        _reviews.GetPublishedByReviewerAsync(ReviewerId, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _reviews.GetPublishedByReviewerAsync(ReviewerId, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<ContentSort>(), Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Review>)[]);
         _reviews.CountPublishedByReviewerAsync(ReviewerId, Arg.Any<CancellationToken>()).Returns(42);
 
@@ -120,7 +120,30 @@ public class ReviewAppServiceTests
         result.PageSize.ShouldBe(expectedPageSize);
         result.TotalCount.ShouldBe(42);
         result.TotalPages.ShouldBe((int)Math.Ceiling(42.0 / expectedPageSize));
-        await _reviews.Received(1).GetPublishedByReviewerAsync(ReviewerId, expectedSkip, expectedTake, Arg.Any<CancellationToken>());
+        await _reviews.Received(1).GetPublishedByReviewerAsync(ReviewerId, expectedSkip, expectedTake, ContentSort.Newest, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReviewLists_PassSort()
+    {
+        _reviews.GetPublishedByReviewerAsync(default, default, default, default, default).ReturnsForAnyArgs((IReadOnlyList<Review>)[]);
+        _reviews.GetPublishedByUserAsync(default, default, default, default, default).ReturnsForAnyArgs((IReadOnlyList<Review>)[]);
+
+        await _service.GetReviewerReviewsAsync(ReviewerId, sort: "likes");
+        await _service.GetPublishedUserReviewsAsync(UserId, sort: "Oldest");
+
+        await _reviews.Received(1).GetPublishedByReviewerAsync(ReviewerId, 0, 20, ContentSort.Likes, Arg.Any<CancellationToken>());
+        await _reviews.Received(1).GetPublishedByUserAsync(UserId, 0, 20, ContentSort.Oldest, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReviewLists_UnknownSort_Throws_WithoutQuery()
+    {
+        await Should.ThrowAsync<ValidationException>(() => _service.GetReviewerReviewsAsync(ReviewerId, sort: "best"));
+        await Should.ThrowAsync<ValidationException>(() => _service.GetPublishedUserReviewsAsync(UserId, sort: "best"));
+
+        await _reviews.DidNotReceiveWithAnyArgs().GetPublishedByReviewerAsync(default, default, default, default, default);
+        await _reviews.DidNotReceiveWithAnyArgs().GetPublishedByUserAsync(default, default, default, default, default);
     }
 
     [Fact]

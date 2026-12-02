@@ -126,6 +126,14 @@ export const en: Dictionary = {
     loading: "Loading…",
     more: "Show more",
   },
+  sort: {
+    label: "Sort",
+    options: {
+      newest: "Newest first",
+      oldest: "Oldest first",
+      likes: "Most liked",
+    },
+  },
   reviewCard: {
     byMaterial: "On: ",
     byMaterials: "On: ",

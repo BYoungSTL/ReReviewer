@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using ReReviewer.Data.Entities.Enums;
+using ReReviewer.Data.Models;
 
 namespace ReReviewer.Application.Services.Base;
 
@@ -52,6 +53,10 @@ internal static class InputValidation
 
     public static VoteType ParseVote(string? vote) =>
         ParseName<VoteType>(vote, "vote");
+
+    // Порядок списка из адреса (?sort=likes). Без него — новые сверху.
+    public static ContentSort ParseSort(string? sort) =>
+        string.IsNullOrEmpty(sort) ? ContentSort.Newest : ParseName<ContentSort>(sort, "sort order");
 
     // Значение перечисления по имени без учёта регистра. Enum.TryParse принял бы и число ("0"), поэтому сравниваются имена.
     public static TEnum ParseName<TEnum>(string? value, string what) where TEnum : struct, Enum =>

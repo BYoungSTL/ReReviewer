@@ -12,9 +12,11 @@ public interface IReviewService : IBaseService<Review, Guid>
     public Task DeleteOwnAsync(Guid reviewId, Guid userId, CancellationToken cancellationToken = default);
     public Task SetStatusAsync(Guid reviewId, ReviewStatus status, CancellationToken cancellationToken = default);
 
-    public Task<IReadOnlyList<Review>> GetPublishedByReviewerAsync(Guid reviewerId, int skip = 0, int take = 20, CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<Review>> GetPublishedByReviewerAsync(
+        Guid reviewerId, int skip = 0, int take = 20, ContentSort sort = ContentSort.Newest, CancellationToken cancellationToken = default);
     public Task<int> CountPublishedByReviewerAsync(Guid reviewerId, CancellationToken cancellationToken = default);
-    public Task<IReadOnlyList<Review>> GetPublishedByUserAsync(Guid userId, int skip = 0, int take = 20, CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<Review>> GetPublishedByUserAsync(
+        Guid userId, int skip = 0, int take = 20, ContentSort sort = ContentSort.Newest, CancellationToken cancellationToken = default);
     public Task<int> CountPublishedByUserAsync(Guid userId, CancellationToken cancellationToken = default);
     public Task<IReadOnlyList<Review>> GetPendingAsync(int skip = 0, int take = 20, CancellationToken cancellationToken = default);
     public Task<int> CountPendingAsync(CancellationToken cancellationToken = default);

@@ -1,11 +1,13 @@
 "use client";
 
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { cn } from "cn";
 import Link from "next/link";
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { CommentForm } from "@/components/comment-form";
 import { ReportButton } from "@/components/report-button";
+import { SortMenu } from "@/components/sort-menu";
 import { Button } from "@/components/ui/button";
 import { VoteButtons } from "@/components/vote-buttons";
 import type { PagedViewModelOfReviewCommentViewModel, ReviewCommentViewModel } from "@/lib/api/schema";
@@ -15,10 +17,11 @@ import { withVote, type Vote, type Votes } from "@/lib/discussion/types";
 import { useSignIn } from "@/lib/discussion/use-sign-in";
 import { formatDate } from "@/lib/format";
 import { useDictionary, useLocale } from "@/lib/i18n/provider";
+import { DEFAULT_SORT, type Sort } from "@/lib/sort";
 
 type Pages = InfiniteData<PagedViewModelOfReviewCommentViewModel, number>;
 
-// Комментарии отзыва: верхний уровень — новые сверху, ответы под каждым — от старых к новым.
+// Комментарии отзыва: верхний уровень — в выбранном порядке (сначала новые), ответы под каждым — от старых к новым.
 // viewerId в ключе запроса: у каждого пользователя свои голоса и право удалять.
 export function Comments({ reviewId, viewerId, onCountChange }: {
   reviewId: string;
@@ -28,17 +31,21 @@ export function Comments({ reviewId, viewerId, onCountChange }: {
   const t = useDictionary().discussion;
   const signIn = useSignIn();
   const queryClient = useQueryClient();
-  const queryKey = ["comments", reviewId, viewerId];
-  const { data, error, isPending, hasNextPage, fetchNextPage, isFetchingNextPage, refetch } = useInfiniteQuery({
-    queryKey,
+  const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
+  // Списки этого отзыва во всех порядках: голос и новый комментарий меняют их все.
+  const allSorts = ["comments", reviewId, viewerId];
+  const { data, error, isPending, isPlaceholderData, hasNextPage, fetchNextPage, isFetchingNextPage, refetch } = useInfiniteQuery({
+    queryKey: [...allSorts, sort],
     queryFn: async ({ pageParam }) => {
-      const result = await loadComments(reviewId, pageParam);
+      const result = await loadComments(reviewId, pageParam, sort);
       if (!result.ok) throw new Error(result.error);
 
       return result.data;
     },
     initialPageParam: 1,
     getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
+    // Пока загружается другой порядок, виден прежний: форма и список не пропадают.
+    placeholderData: keepPreviousData,
     // Обсуждение открывают, чтобы прочитать его сейчас. Но Server Actions выполняются по одному, поэтому без перезапросов
     // при каждом возврате в окно, а повтор — по кнопке.
     staleTime: 0,
@@ -46,18 +53,25 @@ export function Comments({ reviewId, viewerId, onCountChange }: {
     retry: false,
   });
 
-  // Пока страницы листали, мог появиться новый комментарий, и последний с одной страницы пришёл бы ещё раз на следующей.
+  // Пока страницы листали, порядок мог измениться (новый комментарий, лайки), и комментарий с одной страницы пришёл бы
+  // ещё раз на следующей.
   const comments = [...new Map(data?.pages.flatMap((page) => page.items).map((comment) => [comment.id, comment])).values()];
 
   const patch = (id: string, votes: Votes) =>
-    queryClient.setQueryData<Pages>(queryKey, (current) => current && {
+    queryClient.setQueriesData<Pages>({ queryKey: allSorts }, (current) => current && {
       ...current,
       pages: current.pages.map((page) => ({ ...page, items: page.items.map((comment) => patched(comment, id, votes)) })),
     });
 
   const changed = async (change: number) => {
     onCountChange(change);
-    await queryClient.invalidateQueries({ queryKey });
+    await queryClient.invalidateQueries({ queryKey: allSorts });
+  };
+
+  // Свой новый комментарий должен быть виден: в другом порядке он мог оказаться на ещё не загруженной странице.
+  const added = async () => {
+    setSort(DEFAULT_SORT);
+    await changed(1);
   };
 
   if (isPending) return <p className="text-sm text-muted-foreground">{t.loading}</p>;
@@ -76,11 +90,12 @@ export function Comments({ reviewId, viewerId, onCountChange }: {
       {viewerId === null ? (
         <Button type="button" variant="outline" size="sm" className="self-start" onClick={signIn}>{t.signInToComment}</Button>
       ) : (
-        <CommentForm key={viewerId} reviewId={reviewId} parentId={null} onAdded={() => changed(1)} />
+        <CommentForm key={viewerId} reviewId={reviewId} parentId={null} onAdded={added} />
       )}
+      <SortMenu value={sort} onChange={setSort} pending={isPlaceholderData} className="-ml-2.5 self-start" />
       {comments.length === 0 && <p className="text-sm text-muted-foreground">{t.empty}</p>}
       {comments.length > 0 && (
-        <ul className="flex flex-col gap-5">
+        <ul aria-busy={isPlaceholderData} className={cn("flex flex-col gap-5 transition-opacity", isPlaceholderData && "opacity-60")}>
           {comments.map((comment) => <Thread key={comment.id} comment={comment} {...threadProps} />)}
         </ul>
       )}

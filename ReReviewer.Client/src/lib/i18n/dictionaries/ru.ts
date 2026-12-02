@@ -153,6 +153,15 @@ export const ru = {
     loading: "Загружаем…",
     more: "Показать ещё",
   },
+  // Порядок отзывов и комментариев.
+  sort: {
+    label: "Сортировка",
+    options: {
+      newest: "Сначала новые",
+      oldest: "Сначала старые",
+      likes: "Больше лайков",
+    },
+  },
   reviewCard: {
     byMaterial: "По материалу: ",
     byMaterials: "По материалам: ",

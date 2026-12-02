@@ -11,6 +11,7 @@ import type {
 } from "@/lib/api/schema";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { actionDictionary } from "@/lib/i18n/action-locale";
+import { isSort, type Sort } from "@/lib/sort";
 import { getReactions } from "./server";
 import type { ActionResult, Vote } from "./types";
 
@@ -36,9 +37,11 @@ export async function voteReview(reviewId: string, vote: Vote | null): Promise<A
       : api.PUT("/api/reviews/{id}/vote", { ...params, body: { vote } }));
 }
 
-export async function loadComments(reviewId: string, page: number): Promise<ActionResult<PagedViewModelOfReviewCommentViewModel>> {
+export async function loadComments(reviewId: string, page: number, sort: Sort): Promise<ActionResult<PagedViewModelOfReviewCommentViewModel>> {
+  if (!Number.isInteger(page) || !isSort(sort)) return { ok: false, error: (await actionDictionary()).discussion.loadFailed, signIn: false };
+
   return run([reviewId], (t) => t.loadFailed, (api) =>
-    api.GET("/api/comments", { params: { query: { reviewId, page, pageSize: COMMENTS_PAGE_SIZE } } }));
+    api.GET("/api/comments", { params: { query: { reviewId, page, pageSize: COMMENTS_PAGE_SIZE, sort } } }));
 }
 
 export async function addComment(reviewId: string, parentId: string | null, text: string): Promise<ActionResult<ReviewCommentViewModel>> {

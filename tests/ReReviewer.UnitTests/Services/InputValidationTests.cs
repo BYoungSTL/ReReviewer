@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using ReReviewer.Application.Services.Base;
 using ReReviewer.Application.ViewModels;
+using ReReviewer.Data.Models;
 
 namespace ReReviewer.UnitTests.Services;
 
@@ -35,6 +36,24 @@ public class InputValidationTests
     public void OptionalText_TooLong_Throws() =>
         Should.Throw<ValidationException>(() => InputValidation.OptionalText("abcd", 3, "Title"))
             .Message.ShouldBe("Title must be at most 3 characters long.");
+
+    [Theory]
+    [InlineData(null, ContentSort.Newest)]
+    [InlineData("", ContentSort.Newest)]
+    [InlineData("newest", ContentSort.Newest)]
+    [InlineData("OLDEST", ContentSort.Oldest)]
+    [InlineData("likes", ContentSort.Likes)]
+    public void ParseSort_ByNameIgnoringCase_DefaultsToNewest(string? sort, ContentSort expected) =>
+        InputValidation.ParseSort(sort).ShouldBe(expected);
+
+    // Число Enum.TryParse принял бы, а адрес с ним — опечатка.
+    [Theory]
+    [InlineData("popular")]
+    [InlineData("2")]
+    [InlineData(" likes")]
+    public void ParseSort_Unknown_Throws(string sort) =>
+        Should.Throw<ValidationException>(() => InputValidation.ParseSort(sort))
+            .Message.ShouldBe($"Unknown sort order '{sort}'. Allowed: Newest, Oldest, Likes.");
 
     [Fact]
     public void RequiredIds_ReturnsIdsInOrder()
