@@ -33,6 +33,7 @@ export const en: Dictionary = {
     queue: "Loading the queue…",
     requests: "Loading requests…",
     nominations: "Loading nominations…",
+    reports: "Loading reports…",
     users: "Loading users…",
   },
   common: {
@@ -159,6 +160,43 @@ export const en: Dictionary = {
     known: {
       "Review not found.": "This review is no longer published.",
       "Comment not found.": "This comment has already been deleted.",
+    },
+  },
+  reports: {
+    report: "Report",
+    reportAvatar: "Report avatar",
+    titles: {
+      Review: "Report a review",
+      Comment: "Report a comment",
+      Avatar: "Report an avatar",
+    },
+    hint: "Only moderators see the report: the author won't know who sent it.",
+    subject: "What are you reporting",
+    subjects: {
+      Review: "The review",
+      Comment: "The comment",
+      Avatar: "The author's avatar",
+    },
+    reason: "What's wrong",
+    reasons: {
+      Spam: "Spam or advertising",
+      Abuse: "Insults or harassment",
+      Inappropriate: "Inappropriate content",
+      Other: "Something else",
+    },
+    textOptional: "Details (optional)",
+    textRequired: "Describe the violation",
+    send: "Send report",
+    sentTitle: "Report sent",
+    sentText: "Thank you! A moderator will check whether there is a violation.",
+    close: "Close",
+    reasonMissing: "Choose what's wrong.",
+    textMissing: "Describe the violation.",
+    failed: "Could not send the report.",
+    known: {
+      "Review not found.": "This review is no longer published.",
+      "Comment not found.": "This comment has already been deleted.",
+      "Avatar not found.": "This avatar has already been removed.",
     },
   },
   reviewForm: {
@@ -432,6 +470,7 @@ export const en: Dictionary = {
     titleTemplate: "%s — ReReviewer moderation",
     tabs: {
       reviews: "Reviews",
+      reports: "Reports",
       reviewers: "New reviewers",
       claims: "Profile links",
       materials: "Materials",
@@ -452,6 +491,20 @@ export const en: Dictionary = {
       pageEmpty: "There are no more reviews on this page.",
       author: (name) => `by ${name}`,
       edited: (date) => `edited ${date}`,
+    },
+    reports: {
+      empty: "No reports.",
+      intro: (count) => `Waiting for a decision: ${count}. Those with more reports come first. A decision closes all reports on the item at once, and if there is no violation, the same people cannot report it again. The author sees an unpublished review as rejected and can fix it.`,
+      pageEmpty: "There are no more reports on this page.",
+      count: (count) => `${count} ${pluralizeEn(count, "report", "reports")}`,
+      targets: {
+        Review: { kind: "Review", approve: "Unpublish" },
+        Comment: { kind: "Comment", approve: "Delete comment" },
+        Avatar: { kind: "Avatar", approve: "Remove avatar" },
+      },
+      about: "on the page of reviewer",
+      from: (date, user) => `${date} · ${user}`,
+      reject: (count) => (count === 1 ? "Dismiss report" : "Dismiss reports"),
     },
     reviewers: {
       empty: "No new suggestions.",
@@ -506,6 +559,9 @@ export const en: Dictionary = {
     decisionFailed: "Could not save the decision.",
     userFailed: "Could not change the user.",
     unknownAction: "Unknown action.",
+    known: {
+      "Report not found.": "These reports are no longer in the queue: another moderator has handled them, or the author has removed what was reported.",
+    },
     forbidden: "You don't have permission. If you got the role recently, sign out and sign in again.",
   },
 };

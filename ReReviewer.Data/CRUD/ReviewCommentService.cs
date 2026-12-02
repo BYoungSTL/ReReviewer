@@ -41,6 +41,7 @@ public class ReviewCommentService(ReReviewerDbContext context)
         if (await Set.AnyAsync(c => c.ParentId == commentId, cancellationToken))
         {
             Context.ReviewCommentVotes.RemoveRange(comment.Votes.ToList());
+            Context.Reports.RemoveRange(comment.Reports.ToList());
             comment.UserId = null;
             comment.Text = string.Empty;
             comment.DeletedAt = DateTime.UtcNow;

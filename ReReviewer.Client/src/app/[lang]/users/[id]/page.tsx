@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Avatar } from "@/components/avatar";
+import { ReportButton } from "@/components/report-button";
 import { ReviewsList } from "@/components/reviews-list";
 import { getPublicUser, getUserReviews, isGuid } from "@/lib/api/public";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -38,7 +39,7 @@ export default async function UserPage({ params }: PageProps<"/[lang]/users/[id]
 }
 
 async function UserProfile({ locale, params }: { locale: Locale } & Pick<PageProps<"/[lang]/users/[id]">, "params">) {
-  const t = getDictionary(locale).userPage;
+  const { reports, userPage: t } = getDictionary(locale);
   const { id } = await params;
   if (!isGuid(id)) notFound();
 
@@ -54,6 +55,15 @@ async function UserProfile({ locale, params }: { locale: Locale } & Pick<PagePro
         <div className="flex min-w-0 flex-col gap-2">
           <h1 className="text-3xl leading-tight font-bold break-words sm:text-4xl">{user.name}</h1>
           <p className="text-secondary-foreground/85">{t.since(formatDate(user.createdAt, locale))}</p>
+          {user.avatarUpdatedAt && viewer?.id !== user.id && (
+            <ReportButton
+              key={viewer?.id}
+              subjects={[{ target: "Avatar", id: user.id }]}
+              viewerId={viewer?.id ?? null}
+              label={reports.reportAvatar}
+              className="-ml-2.5 self-start"
+            />
+          )}
         </div>
       </section>
 

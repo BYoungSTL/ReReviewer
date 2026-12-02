@@ -66,6 +66,16 @@ JOIN Reviews r ON r.Id = s.ReviewId
 WHERE r.ReviewerId IN (SELECT Id FROM @testReviewers)
    OR r.UserId IN (SELECT Id FROM @testUsers);
 
+-- Жалобы тестовых пользователей и жалобы на их отзывы, комментарии и аватарки: каскад у них только от комментария.
+DELETE p FROM Reports p
+LEFT JOIN Reviews r ON r.Id = p.ReviewId
+LEFT JOIN ReviewComments c ON c.Id = p.CommentId
+WHERE p.ReporterId IN (SELECT Id FROM @testUsers)
+   OR p.AvatarUserId IN (SELECT Id FROM @testUsers)
+   OR r.UserId IN (SELECT Id FROM @testUsers)
+   OR r.ReviewerId IN (SELECT Id FROM @testReviewers)
+   OR c.UserId IN (SELECT Id FROM @testUsers);
+
 -- Баллы по критериям, ссылки на материалы, голоса и обсуждение удаляются вместе с отзывами каскадом.
 DELETE FROM Reviews
 WHERE ReviewerId IN (SELECT Id FROM @testReviewers)

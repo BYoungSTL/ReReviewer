@@ -40,16 +40,22 @@ public class UserService(ReReviewerDbContext context) : BaseService<User, Guid>(
         }
 
         user.AvatarUpdatedAt = now;
+        await RemoveAvatarReportsAsync(userId, cancellationToken);
         await Context.SaveChangesAsync(cancellationToken);
 
         return user;
     }
 
-    // Голоса и комментарии пользователя каскадом не удаляются (см. ReReviewerDbContext), поэтому убираются здесь, одной
-    // транзакцией с аккаунтом. Чужие ответы остаются: комментарий с ними становится удалённым, без автора и текста.
+    // Голоса, комментарии и жалобы пользователя каскадом не удаляются (см. ReReviewerDbContext), поэтому убираются здесь,
+    // одной транзакцией с аккаунтом. Чужие ответы остаются: комментарий с ними становится удалённым, без автора и текста.
     public override async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
+
+        // Жалобы самого пользователя и жалобы на его отзывы, комментарии и аватарку.
+        await Context.Reports
+            .Where(r => r.ReporterId == id || r.AvatarUserId == id || r.Review!.UserId == id || r.Comment!.UserId == id)
+            .ExecuteDeleteAsync(cancellationToken);
 
         await Context.ReviewVotes.Where(v => v.UserId == id).ExecuteDeleteAsync(cancellationToken);
         await Context.ReviewCommentVotes.Where(v => v.UserId == id).ExecuteDeleteAsync(cancellationToken);
@@ -83,8 +89,13 @@ public class UserService(ReReviewerDbContext context) : BaseService<User, Guid>(
             Context.UserAvatars.Remove(avatar);
 
         user.AvatarUpdatedAt = null;
+        await RemoveAvatarReportsAsync(userId, cancellationToken);
         await Context.SaveChangesAsync(cancellationToken);
 
         return user;
     }
+
+    // Жаловались на прежнюю картинку: с её заменой или удалением жалобы снимаются.
+    private async Task RemoveAvatarReportsAsync(Guid userId, CancellationToken cancellationToken) =>
+        Context.Reports.RemoveRange(await Context.Reports.Where(r => r.AvatarUserId == userId).ToListAsync(cancellationToken));
 }

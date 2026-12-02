@@ -68,6 +68,8 @@ public class ReviewService(ReReviewerDbContext context) : BaseService<Review, Gu
         await SyncMaterialsAsync(review, input.MaterialIds, cancellationToken);
         SyncCriterionScores(review, input.CriterionScores);
         SyncNewMaterials(review, input.NewMaterials ?? []);
+        // Жаловались на прежний текст, а новый всё равно проверит модератор.
+        await RemoveReportsAsync(reviewId, cancellationToken);
 
         await UpdateAsync(review, cancellationToken);
 
@@ -81,8 +83,10 @@ public class ReviewService(ReReviewerDbContext context) : BaseService<Review, Gu
         if (review.UserId != userId)
             throw new UnauthorizedAccessException("Only the author can delete this review.");
 
-        // Заявки отзыва база каскадом не удаляет (см. ReReviewerDbContext); созданные из них материалы остаются.
+        // Заявки отзыва и жалобы на него база каскадом не удаляет (см. ReReviewerDbContext); созданные из заявок
+        // материалы остаются.
         Context.MaterialSuggestions.RemoveRange(review.MaterialSuggestions.ToList());
+        await RemoveReportsAsync(reviewId, cancellationToken);
         Set.Remove(review);
         await Context.SaveChangesAsync(cancellationToken);
     }
@@ -93,6 +97,9 @@ public class ReviewService(ReReviewerDbContext context) : BaseService<Review, Gu
     {
         var review = await GetRequiredAsync(reviewId, cancellationToken);
         review.Status = status;
+        // Отклонённый отзыв на сайте не виден: жалобы на него решены, откуда бы ни пришло решение.
+        if (status == ReviewStatus.Rejected)
+            await RemoveReportsAsync(reviewId, cancellationToken);
 
         var now = DateTime.UtcNow;
         foreach (var suggestion in review.MaterialSuggestions.Where(s => s.Status == RequestStatus.Pending).ToList())
@@ -409,6 +416,9 @@ public class ReviewService(ReReviewerDbContext context) : BaseService<Review, Gu
 
         return material;
     }
+
+    private async Task RemoveReportsAsync(Guid reviewId, CancellationToken cancellationToken) =>
+        Context.Reports.RemoveRange(await Context.Reports.Where(r => r.ReviewId == reviewId).ToListAsync(cancellationToken));
 
     private ReviewCriterionScore CreateScore(int criterionId, byte score) =>
         Context.CreateProxy<ReviewCriterionScore>(s =>

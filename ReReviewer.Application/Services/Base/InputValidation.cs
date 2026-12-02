@@ -50,11 +50,14 @@ internal static class InputValidation
             : throw new ValidationException(
                 $"Unknown material format '{format}'. Allowed: {string.Join(", ", Enum.GetNames<MaterialFormat>())}.");
 
-    // Enum.TryParse принял бы и число ("0"), поэтому сравниваются имена.
     public static VoteType ParseVote(string? vote) =>
-        Enum.GetNames<VoteType>().FirstOrDefault(name => string.Equals(name, vote, StringComparison.OrdinalIgnoreCase)) is { } name
-            ? Enum.Parse<VoteType>(name)
-            : throw new ValidationException($"Unknown vote '{vote}'. Allowed: {string.Join(", ", Enum.GetNames<VoteType>())}.");
+        ParseName<VoteType>(vote, "vote");
+
+    // Значение перечисления по имени без учёта регистра. Enum.TryParse принял бы и число ("0"), поэтому сравниваются имена.
+    public static TEnum ParseName<TEnum>(string? value, string what) where TEnum : struct, Enum =>
+        Enum.GetNames<TEnum>().FirstOrDefault(name => string.Equals(name, value, StringComparison.OrdinalIgnoreCase)) is { } name
+            ? Enum.Parse<TEnum>(name)
+            : throw new ValidationException($"Unknown {what} '{value}'. Allowed: {string.Join(", ", Enum.GetNames<TEnum>())}.");
 
     // Id из вложенных моделей (например, жанры игры): при сохранении он обязателен.
     public static List<TKey> RequiredIds<TItem, TKey>(IEnumerable<TItem> items, Func<TItem, TKey?> id, string itemName)

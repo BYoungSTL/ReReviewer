@@ -3,6 +3,7 @@
 import { MessageSquare } from "lucide-react";
 import { useId, useState } from "react";
 import { Comments } from "@/components/comments";
+import { ReportButton } from "@/components/report-button";
 import { Button } from "@/components/ui/button";
 import { VoteButtons } from "@/components/vote-buttons";
 import type { ReviewReactionsViewModel } from "@/lib/api/schema";
@@ -15,10 +16,12 @@ export type ReactionsUpdate = (current: ReviewReactionsViewModel) => ReviewReact
 
 // Голоса и комментарии под опубликованным отзывом. Комментарии загружаются, когда их открывают.
 // onChange — чтобы список, который хранит отзывы у себя (ReviewsList), не показал потом прежние голоса.
-export function ReviewDiscussion({ reactions: initial, authorId, viewerId, onChange }: {
+// avatarShown — в карточке видна аватарка автора, и на неё тоже можно пожаловаться.
+export function ReviewDiscussion({ reactions: initial, authorId, viewerId, avatarShown = false, onChange }: {
   reactions: ReviewReactionsViewModel;
   authorId: string;
   viewerId: string | null;
+  avatarShown?: boolean;
   onChange?: (reviewId: string, update: ReactionsUpdate) => void;
 }) {
   const t = useDictionary().discussion;
@@ -68,7 +71,7 @@ export function ReviewDiscussion({ reactions: initial, authorId, viewerId, onCha
 
   return (
     <div className="flex flex-col gap-4 border-t pt-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-3">
         <VoteButtons
           votes={reactions}
           pending={pending}
@@ -87,6 +90,17 @@ export function ReviewDiscussion({ reactions: initial, authorId, viewerId, onCha
           <MessageSquare aria-hidden="true" className="size-3.5" />
           {t.commentCount(reactions.commentCount)}
         </Button>
+        {viewerId !== authorId && (
+          <ReportButton
+            subjects={[
+              { target: "Review", id: initial.reviewId },
+              ...(avatarShown ? [{ target: "Avatar" as const, id: authorId }] : []),
+            ]}
+            viewerId={viewerId}
+            compact
+            className="ml-auto"
+          />
+        )}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div id={commentsId} hidden={!open}>

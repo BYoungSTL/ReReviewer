@@ -27,6 +27,7 @@ public class ReviewComment : Entity<Guid>
 
     public virtual ICollection<ReviewComment> Replies { get; set; } = [];
     public virtual ICollection<ReviewCommentVote> Votes { get; set; } = [];
+    public virtual ICollection<Report> Reports { get; set; } = [];
 
     #endregion
 }

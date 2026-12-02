@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Avatar } from "@/components/avatar";
+import { ReportButton } from "@/components/report-button";
 import { ReviewsList } from "@/components/reviews-list";
 import { buttonVariants } from "@/components/ui/button";
 import { userApi } from "@/lib/api/client";
@@ -110,7 +111,7 @@ async function ReviewerProfile({ locale, params, searchParams }: { locale: Local
         {t.allReviewers}
       </Link>
 
-      <ProfileHeader id={id} reviewer={reviewer} isOwner={isOwner} locale={locale} />
+      <ProfileHeader id={id} reviewer={reviewer} isOwner={isOwner} viewerId={user?.id ?? null} locale={locale} />
 
       <div className="flex flex-wrap items-start gap-6">
         <RatingPanel rating={rating} locale={locale} />
@@ -208,10 +209,11 @@ function ReviewTabs({ id, about, written, writtenBy, showWritten, reactions, vie
   );
 }
 
-function ProfileHeader({ id, reviewer, isOwner, locale }: {
+function ProfileHeader({ id, reviewer, isOwner, viewerId, locale }: {
   id: string;
   reviewer: ReviewerViewModel;
   isOwner: boolean;
+  viewerId: string | null;
   locale: Locale;
 }) {
   const t = getDictionary(locale);
@@ -261,6 +263,15 @@ function ProfileHeader({ id, reviewer, isOwner, locale }: {
               <Link href={`/reviewers/${id}/claim`} className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
                 {t.reviewer.claim}
               </Link>
+            )}
+            {reviewer.userId && reviewer.avatarUpdatedAt && !isOwner && (
+              <ReportButton
+                key={viewerId}
+                subjects={[{ target: "Avatar", id: reviewer.userId }]}
+                viewerId={viewerId}
+                label={t.reports.reportAvatar}
+                className="-ml-2.5 self-start"
+              />
             )}
           </div>
         </div>

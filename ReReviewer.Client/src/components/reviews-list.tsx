@@ -74,7 +74,17 @@ export function ReviewsList({ source, firstPage, firstReactions, viewerId }: {
 
         return (
           <ReviewCard key={review.id} review={review} showReviewer={source.kind === "user"} locale={locale}>
-            {found && <ReviewDiscussion key={viewerId} reactions={found} authorId={review.userId} viewerId={viewerId} onChange={remember} />}
+            {found && (
+              <ReviewDiscussion
+                key={viewerId}
+                reactions={found}
+                authorId={review.userId}
+                viewerId={viewerId}
+                // В отзывах пользователя карточка показывает обзорщика, а аватарка автора — в шапке страницы.
+                avatarShown={source.kind === "reviewer" && review.userAvatarUpdatedAt !== null}
+                onChange={remember}
+              />
+            )}
           </ReviewCard>
         );
       })}

@@ -143,6 +143,41 @@ export async function moderateNomination(
   });
 }
 
+// Решение по жалобам на отзыв, комментарий или аватарку: убрать нарушение или отклонить жалобы.
+// reported нужен только для кэша: что убрать, API определяет по самой жалобе.
+export async function moderateReport(
+  reportId: string,
+  reported: { target: string; authorId: string | null; authorReviewerId: string | null; reviewerId: string | null },
+  _state: AdminActionState,
+  form: FormData,
+): Promise<AdminActionState> {
+  const approve = form.get("decision") === "approve";
+
+  return run("/admin/reports", "decisionFailed", async () => {
+    const api = await userApi();
+    const params = { params: { path: { id: reportId } } };
+    const result = approve
+      ? await api.POST("/api/reports/{id}/approve", params)
+      : await api.POST("/api/reports/{id}/reject", params);
+
+    // Комментарии не кэшируются. Снятый отзыв уходит со страниц обзорщика и автора, а аватарка видна ещё и у всех
+    // отзывов автора — у каких обзорщиков, здесь неизвестно.
+    if (approve && result.response.ok && reported.target !== "Comment") {
+      if (reported.authorId) updateTag(userTag(reported.authorId));
+      if (reported.reviewerId) updateTag(reviewerTag(reported.reviewerId));
+      if (reported.target === "Avatar") {
+        updateTag(REVIEWS_TAG);
+        if (reported.authorReviewerId) {
+          updateTag(reviewerTag(reported.authorReviewerId));
+          updateTag("reviewers");
+        }
+      }
+    }
+
+    return result;
+  });
+}
+
 // Одна форма на пользователя, действие выбирает нажатая кнопка (intent).
 // reviewerId — привязанный профиль: после удаления пользователя в его шапке больше нет аккаунта.
 export async function moderateUser(
@@ -201,10 +236,14 @@ async function run(
   // Токен истёк, или аккаунт модератора заблокировали.
   if (result.response.status === 401) redirect(`/login?returnTo=${encodeURIComponent(returnTo)}`);
 
+  // Проверяется статус, а не error: при ошибке с пустым телом openapi-fetch вернёт в error пустую строку.
+  const message = result.response.ok ? null : problemMessage(result.error, t[fallback]);
+  // Объяснение видно у самой строки: обновлённый список убрал бы его вместе с ней, и модератор решил бы, что всё удалось.
+  if (message !== null && t.known[message]) return { error: t.known[message] };
+
   // Список обновляется и после ошибки: например, отзыв мог уже обработать другой модератор.
   refresh();
 
   if (result.response.status === 403) return { error: t.forbidden };
-  // Проверяется статус, а не error: при ошибке с пустым телом openapi-fetch вернёт в error пустую строку.
-  if (!result.response.ok) return { error: problemMessage(result.error, t[fallback]) };
+  if (message !== null) return { error: message };
 }

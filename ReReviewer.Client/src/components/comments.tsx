@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { CommentForm } from "@/components/comment-form";
+import { ReportButton } from "@/components/report-button";
 import { Button } from "@/components/ui/button";
 import { VoteButtons } from "@/components/vote-buttons";
 import type { PagedViewModelOfReviewCommentViewModel, ReviewCommentViewModel } from "@/lib/api/schema";
@@ -222,6 +223,17 @@ function Comment({ comment, viewerId, onPatch, onChanged, onReply, replying }: O
           ) : (
             <Button type="button" variant="ghost" size="sm" onClick={() => setConfirming(true)}>{t.delete}</Button>
           ))}
+          {comment.userId !== null && comment.userId !== viewerId && (
+            <ReportButton
+              subjects={[
+                { target: "Comment", id: comment.id },
+                ...(comment.userAvatarUpdatedAt !== null ? [{ target: "Avatar" as const, id: comment.userId }] : []),
+              ]}
+              viewerId={viewerId}
+              compact
+              className="ml-auto"
+            />
+          )}
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </div>
