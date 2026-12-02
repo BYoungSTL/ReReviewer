@@ -12,9 +12,10 @@ public interface IReviewCommentService : IBaseService<ReviewComment, Guid>
     // Автор удаляет свой комментарий, модератор (isStaff) — любой.
     public Task RemoveAsync(Guid commentId, Guid userId, bool isStaff, CancellationToken cancellationToken = default);
 
-    // Комментарии верхнего уровня, новые сверху, с ответами.
+    // Комментарии верхнего уровня в порядке sort, у каждого ответы от старых к новым.
     public Task<IReadOnlyList<CommentThread>> GetThreadsAsync(
-        Guid reviewId, Guid? viewerId, int skip = 0, int take = 20, CancellationToken cancellationToken = default);
+        Guid reviewId, Guid? viewerId, int skip = 0, int take = 20, ContentSort sort = ContentSort.Newest,
+        CancellationToken cancellationToken = default);
     public Task<int> CountThreadsAsync(Guid reviewId, CancellationToken cancellationToken = default);
 
     // vote = null снимает голос.

@@ -1448,6 +1448,7 @@ export interface paths {
                     reviewId?: string;
                     page?: number;
                     pageSize?: number;
+                    sort?: string;
                 };
                 header?: never;
                 path?: never;
@@ -6854,6 +6855,7 @@ export interface paths {
                 query?: {
                     page?: number;
                     pageSize?: number;
+                    sort?: string;
                 };
                 header?: never;
                 path: {
@@ -9294,6 +9296,7 @@ export interface paths {
                 query?: {
                     page?: number;
                     pageSize?: number;
+                    sort?: string;
                 };
                 header?: never;
                 path: {

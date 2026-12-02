@@ -62,6 +62,41 @@ public class ReviewCommentServiceTests(DatabaseFixture database)
         recent.Id.ShouldBe(threads[0].Comment.Id);
     }
 
+    // Лайки считаются без дизлайков, среди равных — новые сверху. Ответы в любом порядке — от старых к новым.
+    [Fact]
+    public async Task GetThreadsAsync_SortsTopLevel_ByDateOrLikes()
+    {
+        var s = await ArrangeAsync();
+        Guid third, fourth;
+        await using (var db = database.CreateContext())
+            (third, fourth) = ((await TestData.UserAsync(db)).Id, (await TestData.UserAsync(db)).Id);
+        var old = await CommentAsync(s.ReviewId, s.First, "old");
+        var liked = await CommentAsync(s.ReviewId, s.First, "liked");
+        await CommentAsync(s.ReviewId, s.First, "quiet");
+        var disliked = await CommentAsync(s.ReviewId, s.First, "disliked");
+        await CommentAsync(s.ReviewId, s.Second, "reply 1", old.Id);
+        await CommentAsync(s.ReviewId, s.First, "reply 2", old.Id);
+        await VoteAsync(s.Second, old.Id, VoteType.Like);
+        await VoteAsync(s.Second, liked.Id, VoteType.Like);
+        await VoteAsync(third, liked.Id, VoteType.Like);
+        await VoteAsync(fourth, liked.Id, VoteType.Dislike);
+        await VoteAsync(third, disliked.Id, VoteType.Dislike);
+
+        string[] Texts(IReadOnlyList<CommentThread> threads) =>
+            threads.Select(t => t.Comment.Text).ToArray();
+
+        Texts(await ThreadsAsync(s.ReviewId)).ShouldBe(["disliked", "quiet", "liked", "old"]);
+        Texts(await ThreadsAsync(s.ReviewId, sort: ContentSort.Oldest)).ShouldBe(["old", "liked", "quiet", "disliked"]);
+        var byLikes = await ThreadsAsync(s.ReviewId, sort: ContentSort.Likes);
+        Texts(byLikes).ShouldBe(["liked", "old", "disliked", "quiet"]);
+        byLikes[1].Replies.Select(r => r.Text).ShouldBe(["reply 1", "reply 2"]);
+        byLikes[1].Comment.LikeCount.ShouldBe(1);
+
+        await using var check = database.CreateContext();
+        var page = await new ReviewCommentService(check).GetThreadsAsync(s.ReviewId, null, skip: 1, take: 2, ContentSort.Likes);
+        Texts(page).ShouldBe(["old", "disliked"]);
+    }
+
     [Fact]
     public async Task CreateAsync_ReplyToReply_ThrowsValidation()
     {
@@ -314,11 +349,11 @@ public class ReviewCommentServiceTests(DatabaseFixture database)
         return await new ReviewCommentService(db).SetVoteAsync(userId, commentId, vote);
     }
 
-    private async Task<IReadOnlyList<CommentThread>> ThreadsAsync(Guid reviewId, Guid? viewerId = null)
+    private async Task<IReadOnlyList<CommentThread>> ThreadsAsync(Guid reviewId, Guid? viewerId = null, ContentSort sort = ContentSort.Newest)
     {
         await using var db = database.CreateContext();
 
-        return await new ReviewCommentService(db).GetThreadsAsync(reviewId, viewerId);
+        return await new ReviewCommentService(db).GetThreadsAsync(reviewId, viewerId, sort: sort);
     }
 
     private async Task DeleteUserAsync(Guid userId)

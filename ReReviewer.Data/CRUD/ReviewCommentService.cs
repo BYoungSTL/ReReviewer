@@ -59,30 +59,32 @@ public class ReviewCommentService(ReReviewerDbContext context)
         await Context.SaveChangesAsync(cancellationToken);
     }
 
+    // Сначала Id страницы в нужном порядке, потом комментарии с ответами: порядок задаёт только база, и сортировать
+    // заново в памяти не нужно (Guid там сравнивается не так, как в SQL Server).
     public async Task<IReadOnlyList<CommentThread>> GetThreadsAsync(
-        Guid reviewId, Guid? viewerId, int skip = 0, int take = 20, CancellationToken cancellationToken = default)
+        Guid reviewId, Guid? viewerId, int skip = 0, int take = 20, ContentSort sort = ContentSort.Newest,
+        CancellationToken cancellationToken = default)
     {
         await EnsurePublishedAsync(reviewId, cancellationToken);
 
-        var topLevel = await Details(
-                TopLevel(reviewId)
-                    .OrderByDescending(c => c.CreatedAt).ThenBy(c => c.Id)
-                    .Skip(Math.Max(skip, 0))
-                    .Take(Math.Clamp(take, 1, MaxPageSize)),
-                viewerId)
+        var ids = await Sorted(TopLevel(reviewId), sort)
+            .Skip(Math.Max(skip, 0))
+            .Take(Math.Clamp(take, 1, MaxPageSize))
+            .Select(c => c.Id)
             .ToListAsync(cancellationToken);
 
-        var ids = topLevel.Select(c => (Guid?)c.Id).ToList();
-        var replies = await Details(
-                Set.Where(c => ids.Contains(c.ParentId)).OrderBy(c => c.CreatedAt).ThenBy(c => c.Id),
+        var comments = await Details(
+                Set.Where(c => ids.Contains(c.Id) || (c.ParentId != null && ids.Contains(c.ParentId.Value)))
+                    .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id),
                 viewerId)
             .ToListAsync(cancellationToken);
-        var repliesByParent = replies.ToLookup(r => r.ParentId);
+        var topLevel = comments.Where(c => c.ParentId is null).ToDictionary(c => c.Id);
+        var repliesByParent = comments.Where(c => c.ParentId is not null).ToLookup(c => c.ParentId);
 
-        // После проекции порядок страницы база уже не гарантирует, поэтому он задаётся ещё раз.
-        return topLevel
-            .OrderByDescending(c => c.CreatedAt).ThenBy(c => c.Id)
-            .Select(c => new CommentThread(c, repliesByParent[c.Id].OrderBy(r => r.CreatedAt).ToList()))
+        // Между запросами комментарий могли удалить совсем: такого на странице просто нет.
+        return ids
+            .Where(topLevel.ContainsKey)
+            .Select(id => new CommentThread(topLevel[id], repliesByParent[id].ToList()))
             .ToList();
     }
 
@@ -123,6 +125,18 @@ public class ReviewCommentService(ReReviewerDbContext context)
 
     private IQueryable<ReviewComment> TopLevel(Guid reviewId) =>
         Set.Where(c => c.ReviewId == reviewId && c.ParentId == null);
+
+    // Порядок комментариев верхнего уровня; у удалённого с ответами лайков нет. Id в конце — чтобы страницы не повторяли
+    // и не теряли комментарии.
+    private static IOrderedQueryable<ReviewComment> Sorted(IQueryable<ReviewComment> comments, ContentSort sort) =>
+        sort switch
+        {
+            ContentSort.Oldest => comments.OrderBy(c => c.CreatedAt).ThenBy(c => c.Id),
+            ContentSort.Likes => comments
+                .OrderByDescending(c => c.Votes.Count(v => v.Type == VoteType.Like))
+                .ThenByDescending(c => c.CreatedAt).ThenBy(c => c.Id),
+            _ => comments.OrderByDescending(c => c.CreatedAt).ThenBy(c => c.Id)
+        };
 
     // Автор и голоса — сразу проекцией: ленивая загрузка делала бы по запросу на каждый комментарий.
     private static IQueryable<CommentDetails> Details(IQueryable<ReviewComment> comments, Guid? viewerId) =>

@@ -8,6 +8,7 @@ import { browserApi } from "@/lib/api/browser";
 import type { PagedViewModelOfReviewViewModel, ReviewReactionsViewModel } from "@/lib/api/schema";
 import { loadReactions } from "@/lib/discussion/actions";
 import { useDictionary, useLocale } from "@/lib/i18n/provider";
+import type { Sort } from "@/lib/sort";
 
 // Чьи опубликованные отзывы: об обзорщике (на его странице) или написанные пользователем (на странице пользователя).
 // У отзывов пользователя в карточке показывается обзорщик, о котором отзыв, у отзывов об обзорщике — автор.
@@ -18,22 +19,23 @@ type Page = PagedViewModelOfReviewViewModel & { reactions: ReviewReactionsViewMo
 // Первая страница приходит с сервера (её видят поисковики), следующие подгружаются в браузере
 // через BFF-прокси по кнопке «Показать ещё». Голоса и число комментариев — отдельно от отзывов: отзывы кэшируются,
 // а голоса нет. firstReactions — для первой страницы, для следующих их загружает Server Action (нужен токен).
-// viewerId — вошедший пользователь, null — гость.
-export function ReviewsList({ source, firstPage, firstReactions, viewerId }: {
+// sort — порядок, в котором сервер отдал первую страницу (из адреса). viewerId — вошедший пользователь, null — гость.
+export function ReviewsList({ source, firstPage, firstReactions, sort, viewerId }: {
   source: ReviewsSource;
   firstPage: PagedViewModelOfReviewViewModel;
   firstReactions: ReviewReactionsViewModel[];
+  sort: Sort;
   viewerId: string | null;
 }) {
   const queryClient = useQueryClient();
   // Первая страница входит в ключ, потому что initialData применяется только к новой записи кэша. Иначе при возврате
   // на страницу свежие данные с сервера игнорировались бы, и, например, снятый после правки отзыв оставался бы в списке.
   // viewerId — потому что в реакциях следующих страниц голос вошедшего.
-  const queryKey = [source.kind, source.id, "reviews", viewerId, firstPage];
+  const queryKey = [source.kind, source.id, "reviews", sort, viewerId, firstPage];
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isError } = useInfiniteQuery({
     queryKey,
     queryFn: async ({ pageParam }): Promise<Page> => {
-      const params = { params: { path: { id: source.id }, query: { page: pageParam, pageSize: firstPage.pageSize } } };
+      const params = { params: { path: { id: source.id }, query: { page: pageParam, pageSize: firstPage.pageSize, sort } } };
       const { data, response } = source.kind === "reviewer"
         ? await browserApi.GET("/api/reviewers/{id}/reviews", params)
         : await browserApi.GET("/api/users/{id}/reviews", params);
@@ -49,7 +51,8 @@ export function ReviewsList({ source, firstPage, firstReactions, viewerId }: {
   const locale = useLocale();
   const t = useDictionary().reviewsList;
 
-  const reviews = data.pages.flatMap((page) => page.items);
+  // Пока листали, порядок мог измениться (новый отзыв, лайки), и отзыв с одной страницы пришёл бы ещё раз на следующей.
+  const reviews = [...new Map(data.pages.flatMap((page) => page.items).map((review) => [review.id, review])).values()];
   if (reviews.length === 0)
     return <p className="text-muted-foreground">{t.empty}</p>;
 

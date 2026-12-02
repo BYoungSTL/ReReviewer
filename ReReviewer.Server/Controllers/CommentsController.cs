@@ -11,11 +11,12 @@ namespace ReReviewer.Controllers;
 [Authorize]
 public class CommentsController(IReviewCommentAppService commentAppService) : BaseController
 {
-    // Комментарии верхнего уровня, новые сверху, каждый со всеми ответами.
+    // Комментарии верхнего уровня, каждый со всеми ответами. sort: newest (по умолчанию), oldest или likes.
     [AllowAnonymous]
     [HttpGet]
-    public async Task<ActionResult<PagedViewModel<ReviewCommentViewModel>>> GetByReview(Guid reviewId, int page = 1, int pageSize = 20) =>
-        await commentAppService.GetCommentsAsync(reviewId, CurrentUserIdOrNull, IsStaff, page, pageSize);
+    public async Task<ActionResult<PagedViewModel<ReviewCommentViewModel>>> GetByReview(
+        Guid reviewId, int page = 1, int pageSize = 20, string? sort = null) =>
+        await commentAppService.GetCommentsAsync(reviewId, CurrentUserIdOrNull, IsStaff, page, pageSize, sort);
 
     [HttpPost]
     [ProducesResponseType<ReviewCommentViewModel>(StatusCodes.Status201Created)]

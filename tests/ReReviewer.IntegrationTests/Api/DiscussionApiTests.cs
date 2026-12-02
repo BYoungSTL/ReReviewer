@@ -121,6 +121,42 @@ public class DiscussionApiTests(ApiFixture api)
         (await ReactionsAsync(other, reviewId)).GetProperty("likeCount").GetInt32().ShouldBe(0);
     }
 
+    // ?sort= у отзывов обзорщика и пользователя и у комментариев. Лайки считаются без дизлайков.
+    [Fact]
+    public async Task Lists_SortByDateOrLikes_AndRejectUnknownSort()
+    {
+        var reviewerId = await ReviewerAsync();
+        var (first, firstId) = await ReaderAsync();
+        var (second, _) = await ReaderAsync();
+        var (third, _) = await ReaderAsync();
+        var older = await PostReviewAsync(first, reviewerId);
+        var newer = await PostReviewAsync(second, reviewerId);
+        await ApproveAsync(older);
+        await ApproveAsync(newer);
+        await VoteAsync(second, $"api/reviews/{older}/vote", "Like");
+        await VoteAsync(third, $"api/reviews/{newer}/vote", "Dislike");
+        var liked = (await CommentAsync(first, newer, "Первый")).GetProperty("id").GetString();
+        var recent = (await CommentAsync(first, newer, "Второй")).GetProperty("id").GetString();
+        await VoteAsync(second, $"api/comments/{liked}/vote", "Like");
+        using var anonymous = api.CreateClient(ApiFixture.Anonymous);
+
+        async Task<string?[]> Ids(string url) =>
+            (await anonymous.GetFromJsonAsync<JsonElement>(url)).GetProperty("items").EnumerateArray()
+                .Select(item => item.GetProperty("id").GetString()).ToArray();
+
+        (await Ids($"api/reviewers/{reviewerId}/reviews")).ShouldBe([newer, older]);
+        (await Ids($"api/reviewers/{reviewerId}/reviews?sort=likes")).ShouldBe([older, newer]);
+        (await Ids($"api/reviewers/{reviewerId}/reviews?sort=Oldest&page=2&pageSize=1")).ShouldBe([newer]);
+        (await Ids($"api/users/{firstId}/reviews?sort=likes")).ShouldBe([older]);
+        (await Ids($"api/comments?reviewId={newer}")).ShouldBe([recent, liked]);
+        (await Ids($"api/comments?reviewId={newer}&sort=likes")).ShouldBe([liked, recent]);
+
+        string[] invalid = [$"api/reviewers/{reviewerId}/reviews?sort=best", $"api/users/{firstId}/reviews?sort=best", $"api/comments?reviewId={newer}&sort=best"];
+        foreach (var url in invalid)
+            (await DetailAsync(await anonymous.GetAsync(url), HttpStatusCode.BadRequest))
+                .ShouldBe("Unknown sort order 'best'. Allowed: Newest, Oldest, Likes.");
+    }
+
     private static async Task<JsonElement> VoteAsync(HttpClient client, string url, string vote)
     {
         using var response = await client.PutAsJsonAsync(url, new { vote });
@@ -160,10 +196,15 @@ public class DiscussionApiTests(ApiFixture api)
     {
         var (author, _) = await ReaderAsync();
         var reviewId = await PostReviewAsync(author, await ReviewerAsync());
-        using var moderator = api.CreateClient(ApiFixture.Moderator);
-        (await moderator.PostAsync($"api/reviews/{reviewId}/approve", null)).EnsureSuccessStatusCode();
+        await ApproveAsync(reviewId);
 
         return (reviewId, author);
+    }
+
+    private async Task ApproveAsync(string reviewId)
+    {
+        using var moderator = api.CreateClient(ApiFixture.Moderator);
+        (await moderator.PostAsync($"api/reviews/{reviewId}/approve", null)).EnsureSuccessStatusCode();
     }
 
     private static async Task<string> PostReviewAsync(HttpClient author, string reviewerId)

@@ -140,10 +140,9 @@ public class ReviewService(ReReviewerDbContext context) : BaseService<Review, Gu
 
     // Навигации (Materials, CriterionScores, Reviewer) подгружаются лениво: отдельный запрос
     // на каждую навигацию каждого отзыва.
-    public async Task<IReadOnlyList<Review>> GetPublishedByReviewerAsync(Guid reviewerId, int skip = 0, int take = 20, CancellationToken cancellationToken = default) =>
-        await PublishedByReviewer(reviewerId)
-            .AsNoTracking()
-            .OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id)
+    public async Task<IReadOnlyList<Review>> GetPublishedByReviewerAsync(
+        Guid reviewerId, int skip = 0, int take = 20, ContentSort sort = ContentSort.Newest, CancellationToken cancellationToken = default) =>
+        await Sorted(PublishedByReviewer(reviewerId).AsNoTracking(), sort)
             .Skip(Math.Max(skip, 0))
             .Take(Math.Clamp(take, 1, MaxPageSize))
             .ToListAsync(cancellationToken);
@@ -151,11 +150,10 @@ public class ReviewService(ReReviewerDbContext context) : BaseService<Review, Gu
     public async Task<int> CountPublishedByReviewerAsync(Guid reviewerId, CancellationToken cancellationToken = default) =>
         await PublishedByReviewer(reviewerId).CountAsync(cancellationToken);
 
-    // Публичная страница пользователя: только опубликованные отзывы, новые сверху.
-    public async Task<IReadOnlyList<Review>> GetPublishedByUserAsync(Guid userId, int skip = 0, int take = 20, CancellationToken cancellationToken = default) =>
-        await PublishedByUser(userId)
-            .AsNoTracking()
-            .OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id)
+    // Публичная страница пользователя: только опубликованные отзывы.
+    public async Task<IReadOnlyList<Review>> GetPublishedByUserAsync(
+        Guid userId, int skip = 0, int take = 20, ContentSort sort = ContentSort.Newest, CancellationToken cancellationToken = default) =>
+        await Sorted(PublishedByUser(userId).AsNoTracking(), sort)
             .Skip(Math.Max(skip, 0))
             .Take(Math.Clamp(take, 1, MaxPageSize))
             .ToListAsync(cancellationToken);
@@ -244,6 +242,17 @@ public class ReviewService(ReReviewerDbContext context) : BaseService<Review, Gu
 
     private IQueryable<Review> Pending() =>
         Set.Where(r => r.Status == ReviewStatus.Pending);
+
+    // Id в конце — чтобы порядок был однозначным и страницы не повторяли и не теряли отзывы.
+    private static IOrderedQueryable<Review> Sorted(IQueryable<Review> reviews, ContentSort sort) =>
+        sort switch
+        {
+            ContentSort.Oldest => reviews.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id),
+            ContentSort.Likes => reviews
+                .OrderByDescending(r => r.Votes.Count(v => v.Type == VoteType.Like))
+                .ThenByDescending(r => r.CreatedAt).ThenBy(r => r.Id),
+            _ => reviews.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id)
+        };
 
     private async Task ValidateAsync(Review review, CancellationToken cancellationToken)
     {

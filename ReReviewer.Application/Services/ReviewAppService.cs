@@ -54,23 +54,25 @@ public class ReviewAppService(IReviewService reviewService) : IReviewAppService
 
     #region Reviewer page
 
-    // Только опубликованные отзывы, новые сверху.
-    public async Task<PagedViewModel<ReviewViewModel>> GetReviewerReviewsAsync(Guid reviewerId, int page = 1, int pageSize = 20)
+    // Только опубликованные отзывы.
+    public async Task<PagedViewModel<ReviewViewModel>> GetReviewerReviewsAsync(Guid reviewerId, int page = 1, int pageSize = 20, string? sort = null)
     {
+        var order = InputValidation.ParseSort(sort);
         (page, pageSize) = NormalizePage(page, pageSize);
 
-        var reviews = await reviewService.GetPublishedByReviewerAsync(reviewerId, (page - 1) * pageSize, pageSize);
+        var reviews = await reviewService.GetPublishedByReviewerAsync(reviewerId, (page - 1) * pageSize, pageSize, order);
         var totalCount = await reviewService.CountPublishedByReviewerAsync(reviewerId);
 
         return ToPage(reviews, page, pageSize, totalCount);
     }
 
-    // Публичная страница пользователя: только опубликованные отзывы, новые сверху.
-    public async Task<PagedViewModel<ReviewViewModel>> GetPublishedUserReviewsAsync(Guid userId, int page = 1, int pageSize = 20)
+    // Публичная страница пользователя: только опубликованные отзывы.
+    public async Task<PagedViewModel<ReviewViewModel>> GetPublishedUserReviewsAsync(Guid userId, int page = 1, int pageSize = 20, string? sort = null)
     {
+        var order = InputValidation.ParseSort(sort);
         (page, pageSize) = NormalizePage(page, pageSize);
 
-        var reviews = await reviewService.GetPublishedByUserAsync(userId, (page - 1) * pageSize, pageSize);
+        var reviews = await reviewService.GetPublishedByUserAsync(userId, (page - 1) * pageSize, pageSize, order);
         var totalCount = await reviewService.CountPublishedByUserAsync(userId);
 
         return ToPage(reviews, page, pageSize, totalCount);
