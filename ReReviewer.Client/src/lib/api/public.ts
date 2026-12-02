@@ -24,6 +24,14 @@ export const userTag = (id: string) =>
 // Отзывы и рейтинги всех обзорщиков: например, удаление пользователя убирает его отзывы сразу у нескольких обзорщиков.
 export const REVIEWS_TAG = "reviews";
 
+// Список новостей и отдельная новость (lib/news/actions.ts сбрасывает оба при сохранении и удалении).
+export const NEWS_TAG = "news";
+
+export const newsTag = (id: string) =>
+  `news:${id}`;
+
+export const NEWS_PAGE_SIZE = 10;
+
 export async function getReviewers() {
   "use cache";
   cacheLife("minutes");
@@ -147,6 +155,28 @@ export async function getUserReviews(id: string, sort: Sort = DEFAULT_SORT) {
 
 export async function getReviewerReviews(id: string, sort: Sort = DEFAULT_SORT) {
   return sort === "likes" ? fetchReviewerReviews(id, sort) : cachedReviewerReviews(id, sort);
+}
+
+// Новости сайта, новые сверху.
+export async function getNews(page: number) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(NEWS_TAG);
+
+  const { data, response } = await publicApi.GET("/api/news", { params: { query: { page, pageSize: NEWS_PAGE_SIZE } } });
+
+  return data ?? failed(response);
+}
+
+export async function getNewsArticle(id: string) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(newsTag(id));
+
+  const { data, response } = await publicApi.GET("/api/news/{id}", { params: { path: { id } } });
+  if (response.status === 404) return null;
+
+  return data ?? failed(response);
 }
 
 async function cachedUserReviews(id: string, sort: Sort) {

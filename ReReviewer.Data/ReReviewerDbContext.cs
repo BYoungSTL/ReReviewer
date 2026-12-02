@@ -34,6 +34,8 @@ public class ReReviewerDbContext : DbContext
     public DbSet<ReviewComment> ReviewComments => Set<ReviewComment>();
     public DbSet<ReviewCommentVote> ReviewCommentVotes => Set<ReviewCommentVote>();
     public DbSet<Report> Reports => Set<Report>();
+    public DbSet<NewsArticle> NewsArticles => Set<NewsArticle>();
+    public DbSet<NewsCover> NewsCovers => Set<NewsCover>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -61,6 +63,8 @@ public class ReReviewerDbContext : DbContext
         ReviewCommentConfiguration(modelBuilder.Entity<ReviewComment>());
         ReviewCommentVoteConfiguration(modelBuilder.Entity<ReviewCommentVote>());
         ReportConfiguration(modelBuilder.Entity<Report>());
+        NewsArticleConfiguration(modelBuilder.Entity<NewsArticle>());
+        NewsCoverConfiguration(modelBuilder.Entity<NewsCover>());
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -358,6 +362,35 @@ public class ReReviewerDbContext : DbContext
             .HasOne(e => e.Reviewer)
             .WithMany()
             .HasForeignKey(e => e.ReviewerId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    // Тексты новости — nvarchar(max): длину ограничивает NewsAppService. Список новостей идёт по дате, новые сверху.
+    private void NewsArticleConfiguration(EntityTypeBuilder<NewsArticle> builder)
+    {
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Title).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.TitleEn).HasMaxLength(200);
+        builder.Property(e => e.Text).IsRequired();
+        builder.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+        builder.HasIndex(e => e.CreatedAt);
+    }
+
+    // Общий первичный ключ с NewsArticles: одна обложка на новость, удаляется вместе с ней.
+    private void NewsCoverConfiguration(EntityTypeBuilder<NewsCover> builder)
+    {
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.Content).IsRequired();
+        builder.Property(e => e.ContentType).IsRequired().HasMaxLength(50);
+
+        builder
+            .HasOne<NewsArticle>()
+            .WithOne()
+            .HasForeignKey<NewsCover>(e => e.Id)
             .OnDelete(DeleteBehavior.Cascade);
     }
 

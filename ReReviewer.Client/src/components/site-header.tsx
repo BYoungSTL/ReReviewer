@@ -16,10 +16,16 @@ export function SiteHeader({ locale }: { locale: Locale }) {
     <header className="border-b">
       {/* flex-wrap: на телефоне меню с переключателем языка не помещается рядом с названием и переносится на вторую строку. */}
       <div className="mx-auto flex min-h-16 w-full max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 sm:gap-x-4 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 font-display text-base font-bold sm:gap-2.5 sm:text-lg">
-          <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground sm:size-8">R</span>
-          ReReviewer
-        </Link>
+        <div className="flex items-center gap-1 sm:gap-3">
+          <Link href="/" className="flex items-center gap-2 pr-2 font-display text-base font-bold sm:gap-2.5 sm:text-lg">
+            <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground sm:size-8">R</span>
+            ReReviewer
+          </Link>
+          {/* Раздел для всех, поэтому ссылка — в статической оболочке, а не в меню вошедшего. */}
+          <Link href="/news" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            {getDictionary(locale).header.news}
+          </Link>
+        </div>
         {/* Меню читает cookie, поэтому приходит отдельно от статической оболочки страницы. Переключатель языка —
             в оболочке: язык известен при сборке. */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">

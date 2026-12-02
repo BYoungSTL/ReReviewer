@@ -13,6 +13,7 @@
         alex@, maria@, dmitry@, olga@rereviewer.test — обычные пользователи
 
     Обзорщики, издания и ссылки на материалы вымышленные (example.com), игры — реальные.
+    Новости — без обложек; у последней нет перевода, и английская версия сайта показывает её по-русски.
     Всё выполняется в одной транзакции: при любой ошибке база не меняется.
     Повторный запуск ничего не делает, если тестовые пользователи уже есть.
     Роли, жанры, бейджи и критерии с уже существующими названиями не дублируются.
@@ -383,6 +384,37 @@ INSERT INTO Reports (Id, ReporterId, ReviewId, CommentId, AvatarUserId, Reason, 
     (NEWID(), @uOlga,   NULL, @k06, NULL, N'Abuse',         N'Грубит в ответ на чужое мнение.',                 '2026-08-31T11:05:00', NULL),
     (NEWID(), @uDmitry, @v01, NULL, NULL, N'Spam',          NULL,                                               '2026-08-12T10:00:00', '2026-08-13T09:00:00');
 
+-----------------------------------------------------------------------------------------------
+-- Новости сайта. Абзацы разделены пустой строкой.
+-----------------------------------------------------------------------------------------------
+
+DECLARE @p NCHAR(2) = NCHAR(10) + NCHAR(10);
+
+INSERT INTO NewsArticles (Id, Title, TitleEn, Text, TextEn, CreatedAt, UpdatedAt) VALUES
+    ('88888888-0000-0000-0000-000000000001',
+     N'Отзывы и комментарии можно сортировать',
+     N'Reviews and comments can now be sorted',
+     CONCAT(N'На страницах обзорщиков и пользователей отзывы теперь можно показать сначала новыми, сначала старыми или по числу лайков.', @p,
+            N'Тот же выбор есть у комментариев под каждым отзывом. Ответы на комментарии по-прежнему идут по порядку, чтобы разговор было легко читать.'),
+     CONCAT(N'On reviewer and user pages, reviews can now be shown newest first, oldest first or by the number of likes.', @p,
+            N'Comments under each review have the same choice. Replies still go in order, so conversations stay easy to follow.'),
+     '2026-11-20T10:00:00', NULL),
+    ('88888888-0000-0000-0000-000000000002',
+     N'Можно пожаловаться на нарушение',
+     N'You can now report violations',
+     CONCAT(N'Если отзыв, комментарий или аватарка нарушают правила, нажмите «Пожаловаться» и выберите причину.', @p,
+            N'Жалобы видят только модераторы. Они снимают нарушения с публикации или отклоняют жалобу, если всё в порядке.'),
+     CONCAT(N'If a review, comment or avatar breaks the rules, click "Report" and choose a reason.', @p,
+            N'Only moderators see reports. They take violations down or dismiss the report if everything is fine.'),
+     '2026-10-15T12:00:00', '2026-10-16T09:30:00'),
+    ('88888888-0000-0000-0000-000000000003',
+     N'ReReviewer открыт для всех',
+     NULL,
+     CONCAT(N'ReReviewer — место, где зрители и читатели оценивают тех, кто оценивает игры.', @p,
+            N'Пишите отзывы об обзорщиках, оценивайте их по критериям и предлагайте новые материалы.'),
+     NULL,
+     '2026-09-01T08:00:00', NULL);
+
 COMMIT TRANSACTION;
 
 DECLARE @summary NVARCHAR(400) = CONCAT(
@@ -391,5 +423,6 @@ DECLARE @summary NVARCHAR(400) = CONCAT(
     N', игр ', (SELECT COUNT(*) FROM Games),
     N', материалов ', (SELECT COUNT(*) FROM Materials),
     N', отзывов ', (SELECT COUNT(*) FROM Reviews),
-    N' (на модерации ', (SELECT COUNT(*) FROM Reviews WHERE Status = N'Pending'), N').');
+    N' (на модерации ', (SELECT COUNT(*) FROM Reviews WHERE Status = N'Pending'), N')',
+    N', новостей ', (SELECT COUNT(*) FROM NewsArticles), N'.');
 PRINT @summary;

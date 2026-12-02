@@ -147,10 +147,10 @@ public class UserAppService(IUserService userService, IRoleService roleService) 
     {
         if (content.Length == 0)
             throw new ValidationException("Avatar file is empty.");
-        if (content.Length > AvatarImage.MaxBytes)
-            throw new ValidationException($"Avatar must be at most {AvatarImage.MaxBytes / 1024} KB.");
+        if (content.Length > ImageFile.MaxAvatarBytes)
+            throw new ValidationException($"Avatar must be at most {ImageFile.MaxAvatarBytes / 1024} KB.");
 
-        var contentType = AvatarImage.DetectContentType(content)
+        var contentType = ImageFile.DetectContentType(content)
             ?? throw new ValidationException("Avatar must be a PNG, JPEG or WebP image.");
 
         return ToViewModel(await userService.SetAvatarAsync(userId, content, contentType));
