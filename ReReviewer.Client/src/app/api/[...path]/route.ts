@@ -4,16 +4,18 @@ import { isGuid } from "@/lib/api/public";
 
 // BFF-прокси для браузера: /api/* этого сайта → /api/* ReReviewer API, без CORS — запросы идут на тот же сайт.
 // Пропускает только чтение публичных данных, которые браузер загружает сам: следующие страницы отзывов
-// (components/reviews-list.tsx) и аватарки (lib/avatar.ts). Токен из cookie прокси не добавляет.
+// (components/reviews-list.tsx), аватарки (lib/avatar.ts) и обложки новостей (lib/news/content.ts).
+// Токен из cookie прокси не добавляет.
 // Всё, что меняет данные или читает данные вошедшего, идёт через Server Actions и серверные компоненты.
 // Иначе XSS мог бы действовать от имени пользователя, а то и унести токен: PUT api/users/me и другие правки
 // своего профиля отвечают новым токеном.
 const PASSED_HEADERS = ["content-type", "cache-control", "x-content-type-options", "content-security-policy"];
 
-// reviewers/{id}/reviews, users/{id}/reviews и users/{id}/avatar.
+// reviewers/{id}/reviews, users/{id}/reviews, users/{id}/avatar и news/{id}/cover.
 const ALLOWED: Record<string, string[]> = {
   reviewers: ["reviews"],
   users: ["reviews", "avatar"],
+  news: ["cover"],
 };
 
 export async function GET(request: NextRequest, { params }: RouteContext<"/api/[...path]">) {
@@ -33,7 +35,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/[
   }
 
   // Наружу уходят только заголовки из списка: Location, Server и прочие заголовки API браузеру не нужны.
-  // Кэширование и защитные заголовки — для аватарок, которые браузер загружает отсюда как картинки.
+  // Кэширование и защитные заголовки — для аватарок и обложек, которые браузер загружает отсюда как картинки.
   const responseHeaders = new Headers();
   for (const name of PASSED_HEADERS) {
     const value = response.headers.get(name);

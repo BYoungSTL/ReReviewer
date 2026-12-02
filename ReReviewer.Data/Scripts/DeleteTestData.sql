@@ -6,7 +6,7 @@
     Что удаляется:
         - пользователи с почтой @rereviewer.test и всё, что они написали, — в том числе созданное
           позже через API (отзывы вместе с баллами и ссылками на материалы, роли пользователей);
-        - тестовые обзорщики, издания и игры (по фиксированным Id из SeedTestData.sql),
+        - тестовые обзорщики, издания, игры и новости (по фиксированным Id из SeedTestData.sql),
           все материалы тестовых обзорщиков и все отзывы о них, кто бы их ни написал;
         - роли, жанры, бейджи и критерии из SeedTestData.sql — только если на них больше ничего
           не ссылается. Иначе удаление каскадом сняло бы, например, роль Admin с вашего аккаунта.
@@ -46,12 +46,17 @@ INSERT INTO @testGames (Id) VALUES
     ('44444444-0000-0000-0000-000000000007'), ('44444444-0000-0000-0000-000000000008'),
     ('44444444-0000-0000-0000-000000000009'), ('44444444-0000-0000-0000-000000000010');
 
+DECLARE @testNews TABLE (Id UNIQUEIDENTIFIER PRIMARY KEY);
+INSERT INTO @testNews (Id) VALUES
+    ('88888888-0000-0000-0000-000000000001'), ('88888888-0000-0000-0000-000000000002'),
+    ('88888888-0000-0000-0000-000000000003');
+
 DECLARE @testUsers TABLE (Id UNIQUEIDENTIFIER PRIMARY KEY);
 INSERT INTO @testUsers (Id)
 SELECT Id FROM Users WHERE Email LIKE N'%@rereviewer.test';
 
 DECLARE @reviews INT, @materials INT, @reviewers INT, @outlets INT, @games INT, @keptGames INT, @users INT,
-        @criteria INT, @badges INT, @genres INT, @roles INT;
+        @criteria INT, @badges INT, @genres INT, @roles INT, @news INT;
 
 BEGIN TRANSACTION;
 
@@ -127,6 +132,11 @@ DELETE FROM Users
 WHERE Id IN (SELECT Id FROM @testUsers);
 SET @users = @@ROWCOUNT;
 
+-- Обложки удаляются вместе с новостями каскадом. Ваши новости остаются.
+DELETE FROM NewsArticles
+WHERE Id IN (SELECT Id FROM @testNews);
+SET @news = @@ROWCOUNT;
+
 -----------------------------------------------------------------------------------------------
 -- Справочники из SeedTestData.sql — только те записи, на которые больше ничего не ссылается.
 -----------------------------------------------------------------------------------------------
@@ -156,11 +166,11 @@ SET @roles = @@ROWCOUNT;
 COMMIT TRANSACTION;
 
 DECLARE @summary NVARCHAR(600) =
-    CASE WHEN @reviews + @materials + @reviewers + @outlets + @games + @users + @criteria + @badges + @genres + @roles = 0
+    CASE WHEN @reviews + @materials + @reviewers + @outlets + @games + @users + @news + @criteria + @badges + @genres + @roles = 0
         THEN N'Тестовых данных не найдено, ничего не удалено.'
         ELSE CONCAT(
             N'Удалено: пользователей ', @users, N', обзорщиков ', @reviewers, N', изданий ', @outlets,
-            N', игр ', @games, N', материалов ', @materials, N', отзывов ', @reviews,
+            N', игр ', @games, N', материалов ', @materials, N', отзывов ', @reviews, N', новостей ', @news,
             N', критериев ', @criteria, N', бейджей ', @badges, N', жанров ', @genres, N', ролей ', @roles, N'.',
             CASE WHEN @keptGames > 0 THEN CONCAT(N' Оставлено игр: ', @keptGames, N' — на них ссылаются ваши материалы.') ELSE N'' END)
     END;

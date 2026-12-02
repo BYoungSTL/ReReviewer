@@ -330,6 +330,68 @@ namespace ReReviewer.Data.Migrations
                     b.ToTable("MaterialSuggestions");
                 });
 
+            modelBuilder.Entity("ReReviewer.Data.Entities.NewsArticle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CoverUpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TextEn")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("TitleEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("NewsArticles");
+                });
+
+            modelBuilder.Entity("ReReviewer.Data.Entities.NewsCover", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("NewsCovers");
+                });
+
             modelBuilder.Entity("ReReviewer.Data.Entities.Outlet", b =>
                 {
                     b.Property<Guid>("Id")
@@ -983,6 +1045,15 @@ namespace ReReviewer.Data.Migrations
                     b.Navigation("Reviewer");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ReReviewer.Data.Entities.NewsCover", b =>
+                {
+                    b.HasOne("ReReviewer.Data.Entities.NewsArticle", null)
+                        .WithOne()
+                        .HasForeignKey("ReReviewer.Data.Entities.NewsCover", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ReReviewer.Data.Entities.Report", b =>

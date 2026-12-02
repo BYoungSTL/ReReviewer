@@ -62,6 +62,9 @@ public class AccessRulesTests(ApiFixture api)
         ("POST", "api/reports", SignedIn), ("GET", "api/reports/moderation", Staff),
         ("POST", $"api/reports/{G}/approve", Staff), ("POST", $"api/reports/{G}/reject", Staff),
 
+        ("GET", "api/news", Everyone), ("GET", $"api/news/{G}", Everyone), ("GET", $"api/news/{G}/cover", Everyone),
+        ("POST", "api/news", Staff), ("PUT", $"api/news/{G}", Staff), ("DELETE", $"api/news/{G}", Staff),
+
         ("PUT", "api/users/me", SignedIn), ("PUT", "api/users/me/password", SignedIn),
         ("PUT", "api/users/me/avatar", SignedIn), ("DELETE", "api/users/me/avatar", SignedIn), ("PUT", "api/users/me/reviewer", SignedIn),
         ("GET", $"api/users/{G}/avatar", Everyone), ("GET", $"api/users/{G}/profile", Everyone), ("GET", $"api/users/{G}/reviews", Everyone),
@@ -102,8 +105,8 @@ public class AccessRulesTests(ApiFixture api)
     {
         using var client = api.CreateClient(caller);
         using var request = new HttpRequestMessage(new HttpMethod(method), url);
-        // Загрузка аватарки принимает только multipart: на JSON ASP.NET ответит 415 ещё до проверки прав.
-        if (method is "PUT" && url.EndsWith("/avatar"))
+        // Загрузка аватарки и новости принимают только multipart: на JSON ASP.NET ответит 415 ещё до проверки прав.
+        if ((method is "PUT" && url.EndsWith("/avatar")) || (method is "POST" or "PUT" && url.StartsWith("api/news")))
             request.Content = new MultipartFormDataContent();
         else if (method is "POST" or "PUT")
             request.Content = JsonContent.Create(new { });

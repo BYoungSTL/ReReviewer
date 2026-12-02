@@ -124,6 +124,7 @@ namespace ReReviewer
             services.AddScoped<IReviewVoteService, ReviewVoteService>();
             services.AddScoped<IReviewCommentService, ReviewCommentService>();
             services.AddScoped<IReportService, ReportService>();
+            services.AddScoped<INewsService, NewsService>();
 
             services.AddScoped<IUserAppService, UserAppService>();
             services.AddScoped<IRoleAppService, RoleAppService>();
@@ -141,6 +142,7 @@ namespace ReReviewer
             services.AddScoped<IReviewVoteAppService, ReviewVoteAppService>();
             services.AddScoped<IReviewCommentAppService, ReviewCommentAppService>();
             services.AddScoped<IReportAppService, ReportAppService>();
+            services.AddScoped<INewsAppService, NewsAppService>();
             services.AddScoped<IAuthAppService, AuthAppService>();
 
             services.AddSingleton<IJwtTokenService, JwtTokenService>();

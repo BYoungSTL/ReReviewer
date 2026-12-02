@@ -11,6 +11,7 @@ const SIGNED_IN_ONLY = [
   /^\/reviewers\/[^/]+\/(review|claim|edit|materials\/new)$/,
   /^\/reviews\/[^/]+\/edit$/,
   /^\/admin(\/|$)/,
+  /^\/news\/(new|[^/]+\/edit)$/,
 ];
 
 // Адреса страниц одинаковы на всех языках, а язык — в cookie: запрос переписывается на /ru/... или /en/...
